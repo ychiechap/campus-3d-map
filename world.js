@@ -402,6 +402,10 @@ function buildF3() {
     const t = roomScreen(r, i); t.position.set(x, 2.85, -7.92); sc.add(t);
     const d = sign(`教室 ${r.toUpperCase()}`, 2.6, .8, { bg: '#1b5e35', fg: '#fff', two: 1 }); d.position.set(x - 1.4, 2.3, z); sc.add(d); const dp = new Kit().box(x - 2.5, 1.5, z, .08, 1.1, .08, '#ffffff').box(x - .3, 1.5, z, .08, 1.1, .08, '#ffffff'); sc.add(dp.mesh());
   });
+  { // 報名看板，點了會開課程表與報名按鈕
+    const x = -17.6, z = 5.1, m = new Kit().box(x - 1.5, 0, z, .12, 2.7, .12, '#ffffff').box(x + 1.5, 0, z, .12, 2.7, .12, '#ffffff').box(x, 1.3, z, 3.2, 1.4, .12, '#ec6a18').mesh(); m.userData.sel = 'f3'; sc.add(m); picks.f3.push(m);
+    const t = sign(['3F 課程', Date.now() < Date.parse(SIGNUP_END) ? '線上報名' : '課程表'], 3, 1.25, { bg: '#ec6a18', fg: '#fff' }), b = t.clone(); t.position.set(x, 2, z + .08); b.position.set(x, 2, z - .08); b.rotation.y = Math.PI; sc.add(t, b); I.solid.push([x, z, 3.2, .3]);
+  }
   sc.add(k.mesh()); stairs(sc, PAD.f3, '往 1F 攤位'); return sc;
 }
 function buildTalk() {

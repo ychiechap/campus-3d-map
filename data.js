@@ -101,6 +101,9 @@ const SLOTS = [
     ['陳孟含', '特教老師的 AI故事魔法箱'],
     ['吳宛如', '光之奇旅：從探究到創造的科學冒險—光的反射與光路設計']] }
 ];
+// 3F 課程報名表
+const SIGNUP = 'https://docs.google.com/forms/d/e/1FAIpQLSekuQRSE0492q9DqQDGgRgrd_7Rz6sfzu8s_kt-v0GacvAqKA/viewform';
+const SIGNUP_END = '2027-01-05T12:00:00+08:00', SIGNUP_NOTE = '限宜蘭縣國中小教師，1/5（二）中午 12:00 截止，額滿會提前截止。表單上看不到的場次表示已額滿。';
 const ROOMS = 'abcde'.split('');
 // 講師照片：photos/教室代號+時段.jpg，第一時段教室 D 有兩位講師
 const photosOf = (s, i) => (s === 0 && i === 3 ? ['d1a', 'd1b'] : [ROOMS[i] + (s + 1)]).map(n => `photos/${n}.jpg`);
