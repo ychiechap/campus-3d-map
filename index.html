@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <title>3D 活動地圖</title>
-<meta name="claude:search" content="宜蘭縣科技競賽暨數位學習親子嘉年華的 3D 校園活動地圖。選一位吉祥物在校園裡走動，點建築物看活動與時間，進入德育樓 1F 看 24 個闖關攤位，也能搜尋攤位、找廁所、跟著路線走。畫面是綠色與橘色的卡通校園，另有平面地圖。3D campus event map, walkable virtual tour.">
+<meta name="claude:search" content="宜蘭縣科技競賽暨數位學習親子嘉年華的 3D 校園活動地圖。選一位吉祥物在校園裡走動，點建築物看活動與時間，進入德育樓看 1F 的 24 個闖關攤位和 3F 的教室課程，走進樂閱館看專題演講，也能搜尋攤位、找廁所、跟著路線走。畫面是綠色與橘色的卡通校園，另有平面地圖。3D campus event map, walkable virtual tour.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#a5d38a">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,6 +20,7 @@
 <div id="trip" hidden><span id="tripText" aria-live="polite"></span><button id="tripStop">停止</button></div>
 <div id="note" role="status" hidden></div>
 <button id="enter" hidden></button>
+<div id="floors" role="group" aria-label="德育樓樓層" hidden><button id="fl-f3">3F<small>教室</small></button><button id="fl-in">1F<small>攤位</small></button></div>
 <div id="stick" aria-hidden="true"><b></b></div>
 
 <nav id="bar">

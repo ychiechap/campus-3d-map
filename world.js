@@ -327,7 +327,7 @@ function buildCampus() {
 }
 
 // ---------- 德育樓 1F ----------
-const boothMeshes = [];
+const boothMeshes = [], picks = { in: boothMeshes, f3: [], le: [] };
 function buildHall() {
   const sc = new THREE.Scene(); sc.background = C('#a5d38a'); lights(sc, 0, 0, 44);
   const g = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshLambertMaterial({ color: '#a5d38a' })); g.rotation.x = -Math.PI / 2; g.position.y = -.2; g.receiveShadow = true; sc.add(g);
@@ -345,19 +345,62 @@ function buildHall() {
   sc.add(k.mesh()); const ds = sign('服務台　闖關卡／兌獎', 9, 1.2, { bg: '#1b5e35', fg: '#fff', two: 1 }); ds.position.set(dx, 3, dz + .5); sc.add(ds);
   const dk = new Kit(); for (const s of [-1, 1]) dk.box(dx + s * 4.3, 0, dz + .5, .14, 3.6, .14, '#ffffff'); sc.add(dk.mesh());
   const es = sign('攤位闖關活動入口', 9, 1.3, { bg: '#ec6a18', fg: '#fff' }); es.rotation.x = -Math.PI / 2; es.position.set(hx(254), .05, z + 5); sc.add(es); const ek = new Kit(); for (const s of [-1, 1]) ek.box(hx(254) + s * 4.2, 0, z, .5, 2.8, .5, '#ec6a18'); sc.add(ek.mesh());
+  stairs(sc, PAD.in, '往 3F 教室', 1);
   const roof = ['#ec6a18', '#ffffff', '#f08d72', '#8cc56f'];
   BOOTHS.forEach((b, i) => {
     const q = new THREE.Group(), kk = new Kit(), w = 3.3, d = 1.9, c = roof[(b.n * 3) % 4 === 1 ? 0 : b.n % 4];
     kk.box(0, 0, .35, w - .5, .95, .8, '#ffffff').box(0, .95, .35, w - .3, .08, 1, '#e9d2b8').box(0, 0, -.85, w - .1, 2.5, .08, '#fff2e6'); for (const s of [-1, 1]) for (const t of [-.88, .88]) kk.box(s * (w / 2 - .08), 0, t, .09, 2.7, .09, '#d9d9d6');
     kk.add(new THREE.ConeGeometry(.7071, 1, 4, 1, false, Math.PI / 4), c, 0, 3.35, 0, 0, 0, 0, w + .1, .95, d + .3).box(0, 2.6, 0, w + .1, .3, d + .3, c === '#ffffff' ? '#ec6a18' : '#ffffff');
-    const m = kk.mesh(); m.userData.n = b.n; q.add(m);
+    const m = kk.mesh(); m.userData.sel = 'booth-' + b.n; q.add(m);
     const s1 = sign(b.name.includes(' ') && b.n !== 11 ? b.name.split(' ') : b.name, 3, .9, { fg: '#1b5e35', max: 40 }); s1.position.set(0, 1.95, -.79); q.add(s1);
     const s2 = sign(String(b.n), 2.6, .8, { bg: '#ec6a18', fg: '#fff' }); s2.position.set(0, .5, .77); q.add(s2);
     const s3 = s1.clone(); s3.rotation.y = Math.PI; s3.position.set(0, 1.7, -.91); q.add(s3);
     q.rotation.y = { s: 0, n: Math.PI, w: -Math.PI / 2 }[b.f]; q.position.set(hx(b.x), 0, hz(b.y)); sc.add(q); boothMeshes.push(m);
   });
-  const pot = new Kit().cyl(0, 0, 0, .5, .36, .7, '#f08d72', 12).ball(0, 1.3, 0, .75, '#6fb556'); sc.add(instanced(pot, [[140, 600], [1000, 600], [140, 1005], [700, 1010], [770, 1010]].map(([x, y]) => [hx(x), hz(y)])));
+  const pot = new Kit().cyl(0, 0, 0, .5, .36, .7, '#f08d72', 12).ball(0, 1.3, 0, .75, '#6fb556'); sc.add(instanced(pot, [[140, 600], [1000, 600], [140, 1005], [655, 1010], [1290, 1015]].map(([x, y]) => [hx(x), hz(y)])));
   return sc;
 }
 // 攤位前方的站立點
 const boothSpot = b => { const o = { s: [0, 1.9], n: [0, -1.9], w: [-1.9, 0] }[b.f]; return [hx(b.x) + o[0], hz(b.y) + o[1]]; };
+
+// 樓梯：走上去就換樓層（海報沒有標示樓梯，位置為示意）
+function stairs(sc, [x, z], text, up) {
+  const k = new Kit().box(x, 0, z, 3.6, .08, 2.6, '#1f6fd0'); for (let i = 0; i < 5; i++) up ? k.box(x - 1.2 + i * .6, .08, z, .6, .22 * (i + 1), 1.9, '#e9f1fa') : k.box(x - 1.2 + i * .6, .08, z, .6, .22 * (5 - i), 1.9, '#e9f1fa');
+  sc.add(k.mesh()); const t = sign(text, 4.4, .95, { bg: '#1f6fd0', fg: '#fff', two: 1 }); t.position.set(x, 3.1, z); sc.add(t); const p = new Kit(); for (const s of [-1, 1]) p.box(x + s * 2.1, 0, z, .12, 3.5, .12, '#ffffff'); sc.add(p.mesh());
+}
+function shell(I, floor, doorAtSouth) { // 地板與外牆
+  const sc = new THREE.Scene(); sc.background = C('#a5d38a'); lights(sc, 0, (I.z0 + I.z1) / 2, 36);
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshLambertMaterial({ color: '#a5d38a' })); g.rotation.x = -Math.PI / 2; g.position.y = -.2; g.receiveShadow = true;
+  sc.add(g, flat([[-I.x, I.z0], [I.x, I.z0], [I.x, I.z1], [-I.x, I.z1]], floor, 0));
+  const k = new Kit(), wall = (x, z, w, d) => { k.box(x, 0, z, w, 1.7, d, '#fff6ec').box(x, 1.7, z, w + .2, .26, d + .2, '#ec6a18'); I.solid.push([x, z, w, d]); }, zm = (I.z0 + I.z1) / 2, L = I.z1 - I.z0;
+  wall(0, I.z0, I.x * 2, .5); wall(-I.x, zm, .5, L); wall(I.x, zm, .5, L);
+  if (doorAtSouth) for (const s of [-1, 1]) wall(s * (I.x + I.door) / 2, I.z1, I.x - I.door, .5); else wall(0, I.z1, I.x * 2, .5);
+  return { sc, k, wall };
+}
+function buildF3() {
+  const I = INDOOR.f3, { sc, k } = shell(I, '#fbe3d3'), tint = ['#dff0fa', '#fdf0cf', '#eaf4cf', '#fbdcd8', '#e6e2f5'], S1 = I.solid;
+  k.box(0, .01, 4, I.x * 2 - .5, .03, .12, '#f3cdb6');
+  const low = (x, z, w, d) => { k.box(x, 0, z, w, 1.5, d, '#ffffff').box(x, 1.5, z, w + .1, .16, d + .1, '#8cc56f'); S1.push([x, z, w, d]); };
+  for (let i = 0; i < 6; i++) low(-27.5 + i * 11, -3.4, .3, 9.8);
+  ROOMS.forEach((r, i) => {
+    const x = roomX(i), z = 1.5, q = new Kit(); sc.add(flat([[x - 5.4, -8.2], [x + 5.4, -8.2], [x + 5.4, z], [x - 5.4, z]], tint[i], .03));
+    low(x - 1.45, z, 8.1, .3); low(x + 5.2, z, .6, .3); k.box(x + 3.75, .04, z, 2.3, .03, 1, '#f5b69a');
+    q.box(x, .9, -8.05, 7.4, 3.9, .2, '#5b5f63').box(x - 3.6, 0, -7.1, 1.7, 1, .8, '#c98f56').box(x - 3.6, 1, -7.1, .7, .45, .06, '#4b5b66'); S1.push([x, -8, 8, .6], [x - 3.6, -7.1, 1.7, .8]);
+    for (const dx of [-3.3, -.4, 2.5]) for (const dz of [-4.6, -2.8, -1]) { q.box(x + dx, .72, dz, 1.6, .08, .62, '#e0b98a').box(x + dx - .7, 0, dz, .07, .72, .5, '#9aa3a8').box(x + dx + .7, 0, dz, .07, .72, .5, '#9aa3a8').box(x + dx, .8, dz, .5, .03, .34, '#4b5b66'); for (const s of [-.4, .4]) q.cyl(x + dx + s, 0, dz + .55, .2, .2, .45, '#ec6a18', 10); S1.push([x + dx, dz, 1.6, .62]); }
+    const m = q.mesh(); m.userData.sel = 'room-' + r; sc.add(m); picks.f3.push(m);
+    const t = sign([`教室 ${r.toUpperCase()}`, ...SLOTS.map(s => `${s.t[0]}　${s.c[i][0]}`)], 7, 3.5, { fg: '#1b5e35', max: 46 }); t.position.set(x, 2.85, -7.92); sc.add(t);
+    const d = sign(`教室 ${r.toUpperCase()}`, 2.6, .8, { bg: '#1b5e35', fg: '#fff', two: 1 }); d.position.set(x - 1.4, 2.3, z); sc.add(d); const dp = new Kit().box(x - 2.5, 1.5, z, .08, 1.1, .08, '#ffffff').box(x - .3, 1.5, z, .08, 1.1, .08, '#ffffff'); sc.add(dp.mesh());
+  });
+  sc.add(k.mesh()); stairs(sc, PAD.f3, '往 1F 攤位'); return sc;
+}
+function buildTalk() {
+  const I = INDOOR.le, { sc, k } = shell(I, '#f0dcbf', true), q = new Kit();
+  k.box(0, .02, 2, 2.6, .03, 21, '#d8694c').box(0, .01, I.z1, I.door * 2, .05, 1.6, '#f5b69a');
+  q.box(0, 0, -10.3, 13, .5, 4.4, '#c98f56').box(0, .9, -12.6, 12.4, 5.2, .25, '#5b5f63').box(-4.6, .5, -9.6, 1.1, 1.2, .7, '#8a5a3c').box(-4.6, 1.7, -9.6, .5, .3, .06, '#4b5b66'); I.solid.push([0, -10.4, 13, 4.7]);
+  for (const s of [-1, 1]) { I.solid.push([s * 4.9, .2, 6.4, 10.6]); for (let r = 0; r < 7; r++) for (let c = 0; c < 6; c++) { const x = s * (2.3 + c * 1.05), z = -4.6 + r * 1.6; q.box(x, .42, z, .72, .1, .7, '#4f9c8e').box(x, .5, z + .33, .72, .75, .1, '#4f9c8e').box(x, 0, z, .5, .42, .5, '#8b9aa5'); } }
+  // 兩側書牆
+  const bc = ['#d9313b', '#e8a21c', '#a3bf2b', '#7cc4ea', '#ec6a18', '#4d5aa8']; for (const s of [-1, 1]) for (let i = 0; i < 22; i++) q.box(s * 9.05, 1.95, -9 + i * .92, .5, .9 + (i * 7 % 5) * .13, .7, bc[(i * 5 + (s > 0 ? 2 : 0)) % 6]);
+  const m = q.mesh(); m.userData.sel = 'talk'; sc.add(k.mesh(), m); picks.le.push(m);
+  const t = sign(['專題演講', TALK.title, TALK.who, TALK.t.join('~')], 11.8, 4.8, { fg: '#1b5e35', max: 74 }); t.position.set(0, 3.5, -12.45); sc.add(t);
+  return sc;
+}
