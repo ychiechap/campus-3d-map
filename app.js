@@ -247,6 +247,8 @@ function panel(html, cls = '') { const p = $('panel'); p.className = cls; $('bod
 function closePanel() { $('panel').hidden = true; $('panel').className = ''; st.sel = null; if (!R3) openMap(st.flat); }
 const flatOf = id => (spot(id) || {}).m === 'f3' ? 'f3' : (spot(id) || {}).m === 'in' ? 'in' : 'out';
 const acts = (id, extra = '') => `<div class="acts">${R3 ? `<button class="main" data-go="${id}">${gps.follow && !spot(id) ? '帶路' : '帶我走過去'}</button><button class="alt" data-jump="${id}">直接到這裡</button>` : `<button class="alt" data-map="${flatOf(id)}">回平面地圖</button>`}${extra}</div>`;
+const posterOf = t => POSTERS[t] ? `<figure class="poster"><a href="${POSTERS[t]}" target="_blank" rel="noopener"><img src="${POSTERS[t]}" loading="lazy" alt="${esc(t)}海報"></a><figcaption>點海報可放大</figcaption><button class="shut" aria-label="收合海報">✕</button></figure>` : '';
+const stage = n => n ? `（${esc(n)}）` : '';
 const nowTag = (day, a, b) => { const n = tw(); return n.d !== EVENT.iso[day] ? '' : n.t >= a && n.t < b ? '<span class="now">進行中</span>' : ''; };
 const boothRow = b => `<li><button data-sel="booth-${b.n}"><i>${b.n}</i><span>${esc(b.name)}</span></button></li>`;
 const slotNow = () => { const n = tw(); if (n.d !== EVENT.iso[10]) return 0; const i = SLOTS.findIndex(s => n.t < s.t[1]); return i < 0 ? 2 : i; };
@@ -257,10 +259,10 @@ const signup = () => !signOpen() ? '<p class="sub">線上報名已截止</p>' : 
 const faces = (n, i) => `<span class="faces">${photosOf(n, i).map((p, j) => `<img src="${p}" width="76" height="76" loading="lazy" alt="${esc(SLOTS[n].c[i][0].split('、')[j])}">`).join('')}</span>`;
 const slotRows = n => ROOMS.map((r, i) => `<li><button data-sel="room-${r}"><i class="p">${r.toUpperCase()}</i><span>${esc(SLOTS[n].c[i][1])}<small>${esc(SLOTS[n].c[i][0])}</small></span>${faces(n, i)}</button></li>`).join('');
 // 活動總表
-const agendaOf = d => [...BUILDINGS.flatMap(b => ((b.ev || {})[d] || []).flatMap(e => (e.items || []).map(i => ({ d, t: [i[0], i[1]], title: i[2], at: [b.name, e.where].filter(Boolean).join(' '), go: e.talk ? 'talk' : b.id })))), ...AGENDA.filter(a => a.d === d)];
+const agendaOf = d => [...BUILDINGS.flatMap(b => ((b.ev || {})[d] || []).flatMap(e => (e.items || []).map(i => ({ d, t: [i[0], i[1]], title: i[2], note: i[3], at: [b.name, e.where].filter(Boolean).join(' '), go: e.talk ? 'talk' : b.id })))), ...AGENDA.filter(a => a.d === d)];
 function agendaRow(a) {
   const n = tw(), today = n.d === EVENT.iso[a.d], cls = !a.t ? '' : n.d > EVENT.iso[a.d] || (today && n.t >= a.t[1]) ? 'past' : today && n.t >= a.t[0] ? 'live' : '';
-  return `<li class="${cls}">${a.t ? `<time>${a.t[0]}<small>~${a.t[1]}</small></time>` : ''}<span><b>${a.t ? nowTag(a.d, ...a.t) : ''}${esc(a.title)}</b><span class="sub">${esc(a.at)}</span></span><button class="go" data-go="${a.go}" data-day="${a.d}" aria-label="帶我去${esc(a.at)}，${esc(a.title)}">${R3 ? '帶我去' : '看位置'}</button>${a.slot != null ? `<details><summary>展開五間教室的課程</summary>${signup()}<ul class="list">${slotRows(a.slot)}</ul></details>` : ''}</li>`;
+  return `<li class="${cls}">${a.t ? `<time>${a.t[0]}<small>~${a.t[1]}</small></time>` : ''}<span><b>${a.t ? nowTag(a.d, ...a.t) : ''}${esc(a.title)}${stage(a.note)}</b><span class="sub">${esc(a.at)}</span></span><button class="go" data-go="${a.go}" data-day="${a.d}" aria-label="帶我去${esc(a.at)}，${esc(a.title)}">${R3 ? '帶我去' : '看位置'}</button>${a.slot != null ? `<details><summary>展開五間教室的課程</summary>${signup()}<ul class="list">${slotRows(a.slot)}</ul></details>` : ''}${POSTERS[a.title] ? `<details name="poster"><summary><i class="tog"></i></summary>${posterOf(a.title)}</details>` : ''}</li>`;
 }
 function openAgenda(d = st.day) {
   const L = agendaOf(d), T = L.filter(a => a.t).sort((a, b) => (a.t[0] + a.t[1]).localeCompare(b.t[0] + b.t[1])), W = L.filter(a => !a.t);
@@ -268,7 +270,7 @@ function openAgenda(d = st.day) {
 }
 function dayHTML(b, d) {
   const E = b.ev[d]; if (!E) return `<section class="day off"><h3>${EVENT.days[d]}</h3><div class="ev">這天沒有安排活動</div></section>`;
-  return `<section class="day"><h3>${EVENT.days[d]}</h3>${E.map(e => `<div class="ev">${e.where ? `<em>${e.where}</em>` : ''}<b>${esc(e.title)}</b>${e.items ? `<ul>${e.items.map(i => `<li><time>${i[0]}~${i[1]}</time><span>${esc(i[2])}${nowTag(d, i[0], i[1])}</span></li>`).join('')}</ul>` : ''}</div>${e.rooms ? `<div class="acts"><button class="alt" data-sel="f3">看 15 堂課程</button>${signOpen() ? `<a class="alt" target="_blank" rel="noopener" href="${SIGNUP}">線上報名</a>` : ''}</div>` : ''}${e.talk && d === st.day && R3 ? `<div class="acts"><button class="alt" data-sel="talk">看專題演講</button></div>` : ''}${e.booths && d === st.day ? `<ul class="list">${BOOTHS.map(boothRow).join('')}</ul>` : ''}`).join('')}</section>`;
+  return `<section class="day"><h3>${EVENT.days[d]}</h3>${E.map(e => `<div class="ev">${e.where ? `<em>${e.where}</em>` : ''}<b>${esc(e.title)}</b>${e.items ? `<ul>${e.items.map(i => { const row = `<time>${i[0]}~${i[1]}</time><span>${esc(i[2])}${stage(i[3])}${nowTag(d, i[0], i[1])}</span>`; return POSTERS[i[2]] ? `<li class="has"><details name="poster"><summary>${row}<i class="tog"></i></summary>${posterOf(i[2])}</details></li>` : `<li>${row}</li>`; }).join('')}</ul>` : ''}</div>${e.rooms ? `<div class="acts"><button class="alt" data-sel="f3">看 15 堂課程</button>${signOpen() ? `<a class="alt" target="_blank" rel="noopener" href="${SIGNUP}">線上報名</a>` : ''}</div>` : ''}${e.talk && d === st.day && R3 ? `<div class="acts"><button class="alt" data-sel="talk">看專題演講</button></div>` : ''}${e.booths && d === st.day ? `<ul class="list">${BOOTHS.map(boothRow).join('')}</ul>` : ''}`).join('')}</section>`;
 }
 function select(id, keep) {
   if (st.started || !R3) st.sel = id;
@@ -343,11 +345,12 @@ $('bAgenda').onclick = $('goAgenda').onclick = () => openAgenda(); $('close').on
 $('fl-in').onclick = () => { if (st.mode !== 'in') { closePanel(); downstairs(); } }; $('fl-f3').onclick = () => { if (st.mode !== 'f3') { closePanel(); enter('f3'); } };
 $('tripStop').onclick = () => { if (st.walk || gps.follow) stop(); else { const g = st.goal, d = st.dest, c = st.chain, h = st.hop; route(d, g); st.chain = c; st.hop = h; } };
 document.addEventListener('click', e => {
+  if (e.target.closest('.shut')) { const d = e.target.closest('details'); d.open = false; d.querySelector('summary').focus(); return; }
   const b = e.target.closest('[data-go],[data-jump],[data-sel],[data-map],[data-c],[data-slot],[data-ad]'); if (!b) return; const d = b.dataset;
   if (d.ad) openAgenda(+d.ad); else if (d.go) { if (d.day && +d.day !== st.day) setDay(+d.day); guide(d.go); } else if (d.jump) guide(d.jump, true); else if (d.sel) select(d.sel); else if (d.map) openMap(d.map); else if (d.c) setChar(d.c); else if (d.slot) { st.slot = +d.slot; $('panel').className === 'map' ? openMap('f3') : select('f3'); }
 });
 document.addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT') return; if (e.key === 'Escape') return void closePanel(); if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset && e.target.closest('svg')) { e.preventDefault(); return select(e.target.dataset.sel); }
+  if (e.target.tagName === 'INPUT') return; if (e.key === 'Escape') { const d = document.querySelector('details[name=poster][open]'); if (d) d.open = false; else closePanel(); return; } if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset && e.target.closest('svg')) { e.preventDefault(); return select(e.target.dataset.sel); }
   if (e.ctrlKey || e.metaKey || e.altKey) return; keys[e.key.toLowerCase()] = true; if (e.key.startsWith('Arrow') && $('panel').hidden) e.preventDefault();
 });
 document.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; joy.x = joy.y = 0; });

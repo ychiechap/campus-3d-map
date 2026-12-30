@@ -10,12 +10,13 @@ const geoToMap = (lat, lng) => { const e = (lng - GEO.lng) * 111320 * Math.cos(G
 const EVENT = { name: '宜蘭縣科技競賽暨數位學習親子嘉年華', year: '116年', days: { 9: '1/9（六）', 10: '1/10（日）' }, iso: { 9: '2027-01-09', 10: '2027-01-10' } };
 
 // parts：以中心為原點的矩形 [x, y, 寬, 深]；door：門口；wc：廁所指示牌位置
+// items：[開始, 結束, 名稱, 階段說明（可省略）]
 const BUILDINGS = [
   { id: 'deyu', name: '德育樓', c: [742, 168], rot: 8, parts: [[0, 0, 122, 36], [82, 5, 42, 26]], door: [-42, 25], wc: [[88, 24]], wcText: '1F 東側、3F', floors: 4,
     ev: { 9: [{ where: '1F', title: '科技教育競賽活動', items: [['09:00', '12:00', '國小科技（小木車）組']] }],
           10: [{ where: '3F', title: '數位學習體驗教室（智慧教室課程）', rooms: true }, { where: '1F', title: '科技創意攤位闖關活動', booths: true }] } },
   { id: 'xinqun', name: '新群育樓', c: [624, 200], rot: 8, parts: [[0, 0, 100, 38], [-36, 29, 28, 22]], door: [12, 25], wc: [[34, 24]], wcText: '1F 東南側', floors: 3,
-    ev: { 10: [{ where: '1F', title: '科技教育競賽活動', items: [['10:00', '14:30', '國中人工智慧機電與控制組']] }] } },
+    ev: { 10: [{ where: '1F', title: '科技教育競賽活動', items: [['09:00', '13:00', '國中人工智慧機電與控制組', '現場實作'], ['13:30', '15:30', '國中人工智慧機電與控制組', '展示與評審問答']] }] } },
   { id: 'leyue', name: '樂閱館', c: [655, 280], rot: 5, parts: [[0, 0, 36, 72]], door: [24, -22], wc: [[0, 42]], wcText: '南側', floors: 2,
     ev: { 10: [{ where: '', title: '教育論壇＆簡報達人', items: [['08:30', '09:00', '報到與入場'], ['09:00', '10:00', '專題演講：AI進教室，學習就進步了？ 洪旭亮（ㄚ亮校長）']], talk: true }] } },
   { id: 'ziqiang', name: '自強館', c: [788, 462], rot: 7, parts: [[0, 0, 94, 72]], door: [0, -44], wc: [[-36, -42]], wcText: '西北側', floors: 3,
@@ -119,6 +120,11 @@ const AGENDA = [
   { d: 10, title: '簡報達人', at: '樂閱館', go: 'leyue' }
 ];
 const BALLOON = [598, 450], GATEBOARD = [835, 227]; // 熱氣球在操場上空；大門口看板在門內右側，面向大門
+
+// 各組海報：左邊是競賽名稱（要和 BUILDINGS 的 items 一字不差），右邊是圖檔。加一行就會出現「海報」按鈕
+const POSTERS = {
+  '國中人工智慧機電與控制組': 'posters/ai-mechatronics.jpg'
+};
 
 // 室內場景的範圍（公尺）與門口、樓梯位置。solid 由 world.js 建場景時填入
 const PAD = { in: [hx(735), hz(985)], f3: [-25.2, 4.2] };

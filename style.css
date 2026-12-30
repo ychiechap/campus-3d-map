@@ -130,3 +130,14 @@ h1 small{display:block;font-size:13px}
 }
 @media(max-height:520px){#panel:not(.map){left:auto;right:0;top:0;width:min(380px,60vw);max-height:none;border-radius:24px 0 0 0}.intro h1{font-size:22px;-webkit-text-stroke-width:6px}.chars img{height:64px}#start .main{height:46px}#start h2{font-size:18px}#stick{bottom:calc(16px + var(--b))}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* 各組海報：手機在列表裡展開，寬螢幕顯示在面板右邊 */
+.ev li.has{display:block;padding:4px 0}.ev li.has summary{display:grid;grid-template-columns:112px 1fr auto;gap:8px;align-items:center;min-height:44px;cursor:pointer;list-style:none}.ev li.has summary::-webkit-details-marker{display:none}
+.tog{font-style:normal;font-weight:800;color:var(--g)}.ev .tog{background:var(--pale);border-radius:12px;padding:6px 10px;white-space:nowrap}
+.tog:before{content:'看海報'}details[open]>summary .tog:before{content:'收合海報'}
+.poster{margin:6px 0 10px;position:relative}.poster img{display:block;width:100%;height:auto;aspect-ratio:210/297;background:var(--pale);border-radius:12px}.poster figcaption{font-size:14px;color:var(--mute);text-align:center;padding-top:4px}
+.poster .shut{display:none}
+@media(min-width:1000px) and (min-height:521px){
+  .poster{position:fixed;left:412px;top:16px;margin:0;--h:min(100vh - 32px,(100vw - 428px)*1.414);height:calc(var(--h));width:calc((var(--h))/1.414);box-shadow:0 6px 24px #0004;border-radius:12px}.poster img{height:100%}.poster figcaption{display:none}
+  .poster .shut{display:block;position:absolute;right:10px;top:10px;width:44px;height:44px;border-radius:50%;background:#fff;color:var(--g);font-size:20px;font-weight:800;box-shadow:0 2px 6px #0004}
+}
