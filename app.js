@@ -13,7 +13,7 @@ const NAV = {
   out: { x0: wx(325), z0: wz(100), nx: 245, nz: 302, q: 1, free(x, z, r = .6) {
     const X = x / S + OX, Y = z / S + OY;
     if (!inPoly(X, Y, FENCE) && !inPoly(X, Y, LOT) && lineD(X, Y, WALK) > 22 && !inPoly(X, Y, SIDEWALK) && !inGate(X, Y)) return false;
-    const g = inGate(X, Y); if (g ? Math.min(Y - GATES[0][0], GATES[0][1] - Y) * S < r + .6 : lineD(X, Y, FENCE) * S < r + .45 || Math.hypot(X - FOUNTAIN.c[0], Y - FOUNTAIN.c[1]) * S < FOUNTAIN.r * S + .9 + r || boxHit(X, Y, ...GUARD, 9.5, 14, r / S)) return false;
+    const g = inGate(X, Y); if (g ? Math.min(Y - GATES[0][0], GATES[0][1] - Y) * S < r + .6 : lineD(X, Y, FENCE) * S < r + .45 || Math.hypot(X - FOUNTAIN.c[0], Y - FOUNTAIN.c[1]) * S < FOUNTAIN.r * S + .9 + r || boxHit(X, Y, ...GUARD, 9.5, 14, r / S) || boxHit(X, Y, ...GATEBOARD, 1.2, 13.4, r / S)) return false;
     return !BUILDINGS.some(b => { const a = -rad(b.rot), c = Math.cos(a), s = Math.sin(a), u = ((X - b.c[0]) * c - (Y - b.c[1]) * s) * S, v = ((X - b.c[0]) * s + (Y - b.c[1]) * c) * S; return b.parts.some(p => boxHit(u, v, p[0] * S, p[1] * S, p[2] * S, p[3] * S, r + .3)); });
   } },
   in: { x0: hx(105), z0: hz(555), nx: 134, nz: 54, q: .5, free(x, z, r = .45) {
@@ -109,6 +109,7 @@ const goOut = () => { const id = HOME[st.mode] || 'deyu', p = doorOf(byId(id)), 
 function makeLabels() {
   const add = (mode, x, y, z, pri, cls, id, html) => { const e = document.createElement('button'); e.className = cls; e.tabIndex = -1; e.innerHTML = html; e.onclick = () => select(id); $('labels').append(e); labels.push({ e, mode, v: new THREE.Vector3(x, y, z), pri, id, w: 0 }); return e; };
   BUILDINGS.forEach(b => { const o = buildings.find(q => q.b === b); add('out', wx(b.c[0]), o.H + 2, wz(b.c[1]), 5, '', b.id, ''); });
+  add('out', wx(BALLOON[0]), 35.5, wz(BALLOON[1]), 3, 'on', 'agenda', '活動總表');
   PLACES.forEach(p => add('out', wx((p.at || p.p)[0]), p.id === 'entrance' ? 9 : p.id === 'plaza' ? 7.5 : 5, wz((p.at || p.p)[1]), 3, 'spot', p.id, esc(p.name)));
   BOOTHS.forEach(b => add('in', hx(b.x), 4.2, hz(b.y), 4, 'booth', 'booth-' + b.n, b.n));
   ROOMS.forEach((r, i) => add('f3', roomX(i), 5.3, -7, 5, 'on', 'room-' + r, `教室 ${r.toUpperCase()}`));
@@ -119,7 +120,7 @@ function dayLabels() { labels.forEach(l => { const b = BUILDINGS.find(b => b.id 
 const V = window.THREE && new THREE.Vector3();
 let tick = 0;
 function placeLabels() {
-  const W = innerWidth, H = innerHeight, used = [], draw = [];
+  const W = innerWidth, H = innerHeight, used = [[W - 140, 60, W, 116]], draw = [];
   for (const l of labels) {
     let show = l.mode === st.mode; if (show) { V.copy(l.v).project(cam); const d = Math.hypot(l.v.x - pos.x, l.v.z - pos.z); l.d = d; show = V.z < 1 && Math.abs(V.x) < 1.05 && (l.pri > 3 && st.mode === 'out' ? V.y > -1 && V.y < 5 : Math.abs(V.y) < 1.05) && (st.mode !== 'out' || d < 175); l.x = (V.x + 1) / 2 * W; l.y = (1 - V.y) / 2 * H; if (l.pri > 3 && st.mode === 'out') l.y = Math.max(l.y, 146); }
     if (!show) { l.want = 0; continue; }
@@ -175,7 +176,7 @@ function frame(now) {
   const h = view.pitch, mob = innerWidth < 760 && !$('panel').hidden; const T = tgt ||= new THREE.Vector3(pos.x, 1.8, pos.z); const k = view.jump ? 1 : Math.min(1, dt * 9); T.x += (pos.x - T.x) * k; T.z += (pos.z - T.z) * k; view.jump = false;
   cam.position.set(T.x + Math.sin(view.yaw) * Math.cos(h) * view.dist, 1.8 + Math.sin(h) * view.dist, T.z + Math.cos(view.yaw) * Math.cos(h) * view.dist); cam.lookAt(T.x, 1.8, T.z);
   const off = mob ? innerHeight * .24 : 0; if (off !== view.off) { view.off = off; off ? cam.setViewOffset(innerWidth, innerHeight, 0, off, innerWidth, innerHeight) : cam.clearViewOffset(); }
-  if (st.mode === 'out') fade(dt); R3.render(scenes[st.mode], cam); placeLabels();
+  if (st.mode === 'out') { balloon.position.y = 14.5 + (calm ? 0 : Math.sin(t * .8) * .7); balloon.rotation.y = Math.atan2(cam.position.x - balloon.position.x, cam.position.z - balloon.position.z); fade(dt); } R3.render(scenes[st.mode], cam); placeLabels();
 }
 function size() { R3.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < .8 ? 58 : 46; view.off = -1; cam.updateProjectionMatrix(); }
 
@@ -254,7 +255,17 @@ const slotSeg = () => `<div class="seg slots">${SLOTS.map((s, i) => `<button dat
 const signOpen = () => Date.now() < Date.parse(SIGNUP_END);
 const signup = () => !signOpen() ? '<p class="sub">線上報名已截止</p>' : `<div class="acts"><a class="main" target="_blank" rel="noopener" href="${SIGNUP}">線上報名 3F 課程</a></div><p class="sub">${SIGNUP_NOTE}</p>`;
 const faces = (n, i) => `<span class="faces">${photosOf(n, i).map((p, j) => `<img src="${p}" width="76" height="76" loading="lazy" alt="${esc(SLOTS[n].c[i][0].split('、')[j])}">`).join('')}</span>`;
-const roomRow = (r, i) => `<li><button data-sel="room-${r}"><i class="p">${r.toUpperCase()}</i><span>${esc(SLOTS[st.slot].c[i][1])}<small>${esc(SLOTS[st.slot].c[i][0])}</small></span>${faces(st.slot, i)}</button></li>`;
+const slotRows = n => ROOMS.map((r, i) => `<li><button data-sel="room-${r}"><i class="p">${r.toUpperCase()}</i><span>${esc(SLOTS[n].c[i][1])}<small>${esc(SLOTS[n].c[i][0])}</small></span>${faces(n, i)}</button></li>`).join('');
+// 活動總表
+const agendaOf = d => [...BUILDINGS.flatMap(b => ((b.ev || {})[d] || []).flatMap(e => (e.items || []).map(i => ({ d, t: [i[0], i[1]], title: i[2], at: [b.name, e.where].filter(Boolean).join(' '), go: e.talk ? 'talk' : b.id })))), ...AGENDA.filter(a => a.d === d)];
+function agendaRow(a) {
+  const n = tw(), today = n.d === EVENT.iso[a.d], cls = !a.t ? '' : n.d > EVENT.iso[a.d] || (today && n.t >= a.t[1]) ? 'past' : today && n.t >= a.t[0] ? 'live' : '';
+  return `<li class="${cls}">${a.t ? `<time>${a.t[0]}<small>~${a.t[1]}</small></time>` : ''}<span><b>${a.t ? nowTag(a.d, ...a.t) : ''}${esc(a.title)}</b><span class="sub">${esc(a.at)}</span></span><button class="go" data-go="${a.go}" data-day="${a.d}" aria-label="帶我去${esc(a.at)}，${esc(a.title)}">${R3 ? '帶我去' : '看位置'}</button>${a.slot != null ? `<details><summary>展開五間教室的課程</summary>${signup()}<ul class="list">${slotRows(a.slot)}</ul></details>` : ''}</li>`;
+}
+function openAgenda(d = st.day) {
+  const L = agendaOf(d), T = L.filter(a => a.t).sort((a, b) => (a.t[0] + a.t[1]).localeCompare(b.t[0] + b.t[1])), W = L.filter(a => !a.t);
+  st.sel = null; panel(`<h2>活動總表</h2><div class="seg slots">${[9, 10].map(k => `<button data-ad="${k}" aria-pressed="${k === d}">${EVENT.days[k]}</button>`).join('')}</div><ul class="ag">${T.map(agendaRow).join('')}</ul>${W.length ? `<div class="day"><h3>時間待公布</h3><ul class="ag tba">${W.map(agendaRow).join('')}</ul></div>` : ''}`, 'agenda');
+}
 function dayHTML(b, d) {
   const E = b.ev[d]; if (!E) return `<section class="day off"><h3>${EVENT.days[d]}</h3><div class="ev">這天沒有安排活動</div></section>`;
   return `<section class="day"><h3>${EVENT.days[d]}</h3>${E.map(e => `<div class="ev">${e.where ? `<em>${e.where}</em>` : ''}<b>${esc(e.title)}</b>${e.items ? `<ul>${e.items.map(i => `<li><time>${i[0]}~${i[1]}</time><span>${esc(i[2])}${nowTag(d, i[0], i[1])}</span></li>`).join('')}</ul>` : ''}</div>${e.rooms ? `<div class="acts"><button class="alt" data-sel="f3">看 15 堂課程</button>${signOpen() ? `<a class="alt" target="_blank" rel="noopener" href="${SIGNUP}">線上報名</a>` : ''}</div>` : ''}${e.talk && d === st.day && R3 ? `<div class="acts"><button class="alt" data-sel="talk">看專題演講</button></div>` : ''}${e.booths && d === st.day ? `<ul class="list">${BOOTHS.map(boothRow).join('')}</ul>` : ''}`).join('')}</section>`;
@@ -263,11 +274,12 @@ function select(id, keep) {
   if (st.started || !R3) st.sel = id;
   const m = /^booth-(\d+)$/.exec(id);
   if (m && BOOTHS[m[1] - 1]) { const b = BOOTHS[m[1] - 1]; return panel(`<h2><span class="num">${b.n}</span>${esc(b.name)}</h2><p class="sub">1/10（日）德育樓 1F 科技創意攤位闖關活動</p>${keep ? '' : acts(id)}`); }
+  if (id === 'agenda') return openAgenda();
   if (id === 'hall') id = 'deyu'; if (id === 'up') { closePanel(); return enter('f3'); } if (id === 'down') { closePanel(); return downstairs(); }
   if (id === 'talk') return panel(`<h2>專題演講</h2><p class="sub">1/10（日）${TALK.t.join('~')}，樂閱館${nowTag(10, ...TALK.t)}</p><div class="ev"><b>${esc(TALK.title)}</b><br>${esc(TALK.who)}</div><p class="sub">08:30~09:00 報到與入場。對象為中小學教師。</p>${keep ? '' : acts('talk')}`);
   const rm = /^room-([a-e])$/.exec(id), I = rm && ROOMS.indexOf(rm[1]);
   if (rm) return panel(`<h2><span class="num">${rm[1].toUpperCase()}</span>教室 ${rm[1].toUpperCase()}</h2><p class="sub">1/10（日）德育樓 3F，每個時段一堂課</p>${signup()}${keep ? '' : acts(id)}${SLOTS.map((s, n) => `<div class="ev who">${faces(n, I)}<span><em>${s.t.join('~')}</em>${s.name}${nowTag(10, ...s.t)}<br><b>${esc(s.c[I][1])}</b><br><span class="sub">講師：${esc(s.c[I][0])}</span></span></div>`).join('')}`);
-  if (id === 'f3') return panel(`<h2>德育樓 3F 智慧教室課程</h2><p class="sub">1/10（日）中小學教師場次，五間教室同時上課，每個時段選一場</p>${signup()}${slotSeg()}<ul class="list">${ROOMS.map(roomRow).join('')}</ul><p class="sub">12:00~13:00 午餐與交流，13:50~14:00 抽獎</p>${keep ? '' : acts('f3')}`);
+  if (id === 'f3') return panel(`<h2>德育樓 3F 智慧教室課程</h2><p class="sub">1/10（日）中小學教師場次，五間教室同時上課，每個時段選一場</p>${signup()}${slotSeg()}<ul class="list">${slotRows(st.slot)}</ul><p class="sub">12:00~13:00 午餐與交流，13:50~14:00 抽獎</p>${keep ? '' : acts('f3')}`);
   const o = byId(id); if (!o) return;
   const nav = q => `<a class="alt" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q)}">用 Google 地圖導航</a>`;
   if (!o.c) return panel(`<h2>${esc(o.name)}</h2>${o.sub ? `<p class="sub">${esc(o.sub)}</p>` : ''}${o.note ? `<p>${esc(o.note)}</p>` : ''}${keep && !/^(parking|entrance|gate)$/.test(id) ? '' : acts(id, id === 'parking' ? nav('國立羅東高級商業職業學校') : id === 'entrance' || id === 'gate' ? nav('24.675006,121.7590891') : '')}`);
@@ -318,21 +330,21 @@ function openMap(k = st.mode) {
   if (k === 'out') svg += `<g id="gpsG">${gpsMark()}</g>`;
   if (R3 && st.started && st.mode === k && !(gps.follow && gps.raw)) { const to = q => k === 'out' ? [q[0] / S + OX, q[1] / S + OY] : k === 'f3' ? q : [q[0] / HS + HX, q[1] / HS + HY], p = to([pos.x, pos.z]), r = k === 'out' ? 8 : k === 'f3' ? .75 : 15; if (st.path) svg += `<polyline points="${P2([p, ...st.path.map(to)])}" fill="none" stroke="#1f6fd0" stroke-width="${r / 2}" stroke-dasharray="${r} ${r * .7}"/>`; svg += `<circle id="you" cx="${p[0]}" cy="${p[1]}" r="${r}" fill="#1f6fd0" stroke="#fff" stroke-width="${r / 3}"/><text x="${p[0]}" y="${p[1] - r * 2}" font-size="${r * 1.7}" fill="#1f6fd0" stroke="#fff" stroke-width="${r / 2}" paint-order="stroke">你在這裡</text>`; }
   const w = Math.max(W, innerWidth > 900 ? Math.min(innerWidth, k !== 'out' ? 1300 : 900) : W);
-  panel(`<div class="head"><h2>平面地圖</h2><div class="seg"><button data-map="out" aria-pressed="${k === 'out'}">全區</button><button data-map="in" aria-pressed="${k === 'in'}">德育樓 1F</button><button data-map="f3" aria-pressed="${k === 'f3'}">3F</button></div></div><div class="sheet"><svg viewBox="${v}" width="${w}" height="${w * v[3] / v[2]}">${svg}</svg>${k === 'in' ? `<ul class="list" style="padding:12px 16px;position:sticky;left:0;width:min(100%,640px)">${BOOTHS.map(boothRow).join('')}</ul>` : k === 'f3' ? `<div style="padding:12px 16px;position:sticky;left:0;width:min(100%,640px)"><p class="sub" style="margin:0 0 8px">教室與樓梯的排列為示意，請依現場指標。</p>${signup()}${slotSeg()}<ul class="list">${ROOMS.map(roomRow).join('')}</ul></div>` : ''}</div>`, 'map');
+  panel(`<div class="head"><h2>平面地圖</h2><div class="seg"><button data-map="out" aria-pressed="${k === 'out'}">全區</button><button data-map="in" aria-pressed="${k === 'in'}">德育樓 1F</button><button data-map="f3" aria-pressed="${k === 'f3'}">3F</button></div><button class="alt" style="flex:none;min-height:44px" data-sel="agenda">活動總表</button></div><div class="sheet"><svg viewBox="${v}" width="${w}" height="${w * v[3] / v[2]}">${svg}</svg>${k === 'in' ? `<ul class="list" style="padding:12px 16px;position:sticky;left:0;width:min(100%,640px)">${BOOTHS.map(boothRow).join('')}</ul>` : k === 'f3' ? `<div style="padding:12px 16px;position:sticky;left:0;width:min(100%,640px)"><p class="sub" style="margin:0 0 8px">教室與樓梯的排列為示意，請依現場指標。</p>${signup()}${slotSeg()}<ul class="list">${slotRows(st.slot)}</ul></div>` : ''}</div>`, 'map');
   $('close').hidden = !R3; const sh = document.querySelector('.sheet'), y = $('you'); const f = k === 'out' ? (y ? [+y.getAttribute('cx'), +y.getAttribute('cy')] : [700, 260]) : k === 'f3' ? [y ? +y.getAttribute('cx') : -14, 0] : [y ? +y.getAttribute('cx') : 500, 540]; sh.scrollLeft = (f[0] - v[0]) / v[2] * w - innerWidth / 2; sh.scrollTop = k !== 'out' ? 0 : (f[1] - v[1]) / v[2] * w - sh.clientHeight / 2;
 }
 
 // ---------- 事件 ----------
 function setDay(d) { st.day = d; $('d9').setAttribute('aria-pressed', d === 9); $('d10').setAttribute('aria-pressed', d === 10); dayLabels(); if (d === 9 && st.mode !== 'out' && R3) goOut(); }
 $('d9').onclick = () => { setDay(9); refresh(); }; $('d10').onclick = () => { setDay(10); refresh(); };
-function refresh() { if ($('panel').hidden) return; if ($('panel').className === 'map') openMap(st.flat); else if (st.sel) select(st.sel); }
+function refresh() { if ($('panel').hidden) return; if ($('panel').className === 'map') openMap(st.flat); else if ($('panel').className === 'agenda') openAgenda(); else if (st.sel) select(st.sel); }
 $('bFind').onclick = openFind; $('bMap').onclick = () => openMap(); $('bWc').onclick = openWc; $('bChar').onclick = openChar;
-$('close').onclick = closePanel; $('enter').onclick = () => { closePanel(); st.mode !== 'out' ? goOut() : enter(st.at === 'leyue' ? 'le' : 'in'); };
+$('bAgenda').onclick = $('goAgenda').onclick = () => openAgenda(); $('close').onclick = closePanel; $('enter').onclick = () => { closePanel(); st.mode !== 'out' ? goOut() : enter(st.at === 'leyue' ? 'le' : 'in'); };
 $('fl-in').onclick = () => { if (st.mode !== 'in') { closePanel(); downstairs(); } }; $('fl-f3').onclick = () => { if (st.mode !== 'f3') { closePanel(); enter('f3'); } };
 $('tripStop').onclick = () => { if (st.walk || gps.follow) stop(); else { const g = st.goal, d = st.dest, c = st.chain, h = st.hop; route(d, g); st.chain = c; st.hop = h; } };
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-go],[data-jump],[data-sel],[data-map],[data-c],[data-slot]'); if (!b) return; const d = b.dataset;
-  if (d.go) guide(d.go); else if (d.jump) guide(d.jump, true); else if (d.sel) select(d.sel); else if (d.map) openMap(d.map); else if (d.c) setChar(d.c); else if (d.slot) { st.slot = +d.slot; $('panel').className === 'map' ? openMap('f3') : select('f3'); }
+  const b = e.target.closest('[data-go],[data-jump],[data-sel],[data-map],[data-c],[data-slot],[data-ad]'); if (!b) return; const d = b.dataset;
+  if (d.ad) openAgenda(+d.ad); else if (d.go) { if (d.day && +d.day !== st.day) setDay(+d.day); guide(d.go); } else if (d.jump) guide(d.jump, true); else if (d.sel) select(d.sel); else if (d.map) openMap(d.map); else if (d.c) setChar(d.c); else if (d.slot) { st.slot = +d.slot; $('panel').className === 'map' ? openMap('f3') : select('f3'); }
 });
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return; if (e.key === 'Escape') return void closePanel(); if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset && e.target.closest('svg')) { e.preventDefault(); return select(e.target.dataset.sel); }
@@ -351,13 +363,13 @@ document.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
   c.onpointercancel = e => P.delete(e.pointerId);
   c.onpointerup = e => { P.delete(e.pointerId); if (moved > 8 || !st.started || P.size) return;
     const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), cam);
-    const h = r.intersectObjects(st.mode !== 'out' ? picks[st.mode] : buildings.filter(o => o.mat.opacity > .9).map(o => o.mesh), false)[0]; if (h) return select(h.object.userData.sel || h.object.userData.id);
+    const h = r.intersectObjects(st.mode !== 'out' ? picks[st.mode] : [...agendaPick, ...buildings.filter(o => o.mat.opacity > .9).map(o => o.mesh)], false)[0]; if (h) return select(h.object.userData.sel || h.object.userData.id);
     const t = r.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3()); if (!t) return; if (!$('panel').hidden) closePanel();
     const n = NAV[st.mode]; if (n.free(t.x, t.z, .3)) route('', [t.x, t.z]); };
   c.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(e.deltaY * .001)); }, { passive: false });
 }
 function begin() { document.body.classList.remove('intro'); $('start').hidden = true; if (!st.started) { st.started = true; const p = byId('plaza').p; setMode('out', wx(p[0]), wz(p[1]) - 3, Math.PI / 2); } $('view').focus({ preventScroll: true }); }
-const target = () => { const h = location.hash.slice(1); return /^booth-([1-9]|1\d|2[0-4])$/.test(h) || /^room-[a-e]$/.test(h) || h === 'f3' || h === 'talk' || byId(h) ? h : null; };
+const target = () => { const h = location.hash.slice(1); return /^booth-([1-9]|1\d|2[0-4])$/.test(h) || /^room-[a-e]$/.test(h) || h === 'f3' || h === 'agenda' || h === 'talk' || byId(h) ? h : null; };
 const follow = () => { const t = target(); if (t) select(t); };
 $('go').onclick = () => { begin(); follow(); }; $('goFlat').onclick = () => { begin(); openMap('out'); }; addEventListener('hashchange', () => { if (st.started || !R3) follow(); });
 function flatOnly(e) { if (e) console.warn(e); R3 = null; document.body.classList.add('no3d'); document.body.classList.remove('intro'); $('start').hidden = true; openMap('out'); follow(); }
@@ -375,3 +387,4 @@ async function boot() {
   } catch (e) { flatOnly(e); }
 }
 boot();
+if (location.hash === '#agenda') openAgenda();

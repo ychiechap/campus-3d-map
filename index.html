@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <title>3D 活動地圖</title>
-<meta name="claude:search" content="宜蘭縣科技競賽暨數位學習親子嘉年華的 3D 校園活動地圖。選一位吉祥物在校園裡走動，點建築物看活動與時間，進入德育樓看 1F 的 24 個闖關攤位和 3F 的教室課程，走進樂閱館看專題演講，也能搜尋攤位、找廁所、跟著路線走。畫面是綠色與橘色的卡通校園，另有平面地圖。3D campus event map, walkable virtual tour.">
+<meta name="claude:search" content="宜蘭縣科技競賽暨數位學習親子嘉年華的 3D 校園活動地圖。選一位吉祥物在校園裡走動，點建築物看活動與時間，進入德育樓看 1F 的 24 個闖關攤位和 3F 的教室課程，走進樂閱館看專題演講，也能從操場上空的熱氣球打開活動總表、搜尋攤位、找廁所、跟著路線走。畫面是綠色與橘色的卡通校園，另有平面地圖。3D campus event map, walkable virtual tour.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#a5d38a">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@500;800&display=swap">
+<link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
 </head><body class="intro">
 <canvas id="view" tabindex="0" aria-label="3D 校園。方向鍵走動，拖曳轉動視角"></canvas>
@@ -16,6 +17,7 @@
   <h1><small>116年</small>宜蘭縣科技競賽暨<br>數位學習親子嘉年華</h1>
   <div id="days" role="group" aria-label="活動日期"><button id="d9">1/9<i>六</i></button><button id="d10">1/10<i>日</i></button></div>
 </header>
+<button id="bAgenda"><svg viewBox="0 0 24 24"><path d="M12 2.500c4.500 0 7.500 3 7.500 6.800 0 3.400-3 5.700-5 7.700h-5c-2-2-5-4.300-5-7.700 0-3.800 3-6.800 7.500-6.800zM9.500 17c-1-3-1.500-5-1.500-7.700S9.500 3.500 12 2.500c2.500 1 4 4.100 4 6.800s-.5 4.700-1.500 7.700M10 19.500h4v2.500h-4z"/></svg>活動總表</button>
 
 <div id="trip" hidden><span id="tripText" aria-live="polite"></span><button id="tripStop">停止</button></div>
 <div id="note" role="status" hidden></div>
@@ -37,7 +39,7 @@
   <div><h2>選一位吉祥物，一起逛校園</h2>
   <div id="pick" class="chars"></div>
   <button id="go" class="main" disabled>地圖準備中…</button>
-  <button id="goFlat" class="plain">直接看平面地圖</button></div>
+  <button id="goAgenda" class="plain">看活動總表</button><button id="goFlat" class="plain">看平面地圖</button></div>
 </section>
 <footer id="foot">羅東國中資訊組 開發設計</footer>
 <noscript>這個地圖需要開啟 JavaScript。</noscript>

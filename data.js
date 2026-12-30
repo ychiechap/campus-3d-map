@@ -109,6 +109,17 @@ const ROOMS = 'abcde'.split('');
 const photosOf = (s, i) => (s === 0 && i === 3 ? ['d1a', 'd1b'] : [ROOMS[i] + (s + 1)]).map(n => `photos/${n}.jpg`);
 const TALK = { title: 'AI進教室，學習就進步了？', who: '洪旭亮（ㄚ亮校長）', t: ['09:00', '10:00'], b: 'leyue' };
 
+// 活動總表：各棟的競賽與演講時間會自動從 BUILDINGS 帶入，這裡只放其他項目。沒有 t 的列在「時間待公布」
+const AGENDA = [
+  ...SLOTS.map((s, n) => ({ d: 10, t: s.t, title: `智慧教室課程${s.name}`, at: '德育樓 3F', go: 'f3', slot: n })),
+  { d: 10, t: ['12:00', '13:00'], title: '午餐與交流（智慧教室課程）', at: '德育樓 3F', go: 'f3' },
+  { d: 10, t: ['13:50', '14:00'], title: '抽獎（智慧教室課程）', at: '德育樓 3F', go: 'f3' },
+  { d: 10, title: '開幕', at: '自強館', go: 'ziqiang' },
+  { d: 10, title: '科技創意攤位闖關活動', at: '德育樓 1F', go: 'hall' },
+  { d: 10, title: '簡報達人', at: '樂閱館', go: 'leyue' }
+];
+const BALLOON = [598, 450], GATEBOARD = [835, 227]; // 熱氣球在操場上空；大門口看板在門內右側，面向大門
+
 // 室內場景的範圍（公尺）與門口、樓梯位置。solid 由 world.js 建場景時填入
 const PAD = { in: [hx(735), hz(985)], f3: [-25.2, 4.2] };
 const INDOOR = { f3: { x: 28, z0: -8.4, z1: 6.4, solid: [] }, le: { x: 9.5, z0: -13, z1: 13, solid: [], door: 2.2 } };

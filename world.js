@@ -321,9 +321,29 @@ function buildCampus() {
   const houses = []; for (let x = 240; x < 1100; x += 19) for (let y = -20; y < 960; y += 19) { const X = x + rnd() * 6, Y = y + rnd() * 6; if (inPoly(X, Y, FENCE) || lineD(X, Y, FENCE.concat([FENCE[0]])) < 13 || !clear(X, Y, 9)) continue; const park = (X < 500 && Y < 560) || (X < 690 && Y < 170 && Y > 60) || X < 360; if (park) { if (rnd() < .3) tl.push([wx(X), wz(Y), .9 + rnd() * .7, rnd() * 6]); } else if (lineD(X, Y, WALK) > 24 && !(X > 880 && X < 960 && Y > 170 && Y < 350) && rnd() < .86) houses.push([X, Y]); }
   sc.add(instanced(palm, pl), instanced(tree, tl));
   const hk = new Kit(), hc = ['#eef0ea', '#e7e2d6', '#dfe6e4', '#efe4d8', '#e4e4e4'], hr = ['#cfd3cf', '#c9b8a8', '#b9c6c8', '#d3a893']; houses.forEach(([x, y]) => { const w = 5 + rnd() * 2.2, d = 5 + rnd() * 2.2, h = 4 + rnd() * 4.5, r = -rad(y > 600 ? -15 : 6); hk.box(wx(x), 0, wz(y), w, h, d, hc[rnd() * 5 | 0], r); hk.box(wx(x), h, wz(y), w + .5, .4, d + .5, hr[rnd() * 4 | 0], r); }); const hm = hk.mesh(); hm.castShadow = false; sc.add(hm);
+  sc.add(makeBalloon());
+  { // 大門口的活動總表看板
+    const [x, z] = M([GATEBOARD])[0], m = new Kit().box(x, 0, z - 2.5, .22, 4.5, .22, '#8a5a3c').box(x, 0, z + 2.5, .22, 4.5, .22, '#8a5a3c').box(x, 1.2, z, .16, 3, 5, '#1b5e35').box(x, 4.2, z, .9, .22, 6, '#ec6a18').mesh(), t = sign(['1/9・1/10', '活動總表', '點這裡看'], 4.7, 2.7, { bg: '#1b5e35', fg: '#fff', two: 1 });
+    t.position.set(x, 2.7, z); t.rotation.y = Math.PI / 2; for (const c of t.children) c.position.z *= 4; sc.add(m, t);
+    for (const o of [m, ...t.children]) { o.userData.sel = 'agenda'; agendaPick.push(o); }
+  }
   // 廁所指示牌
   toilets().forEach(({ p }) => { const q = new THREE.Group(); q.add(new Kit().box(0, 0, 0, .2, 2.6, .2, '#8b9aa5').mesh()); const t = sign('廁所', 2.2, 1.1, { bg: '#4b9ad4', fg: '#fff', two: 1 }); t.position.set(0, 3, 0); q.add(t); q.position.set(wx(p[0]), 0, wz(p[1])); sc.add(q); });
   return sc;
+}
+
+// 熱氣球：點了會開活動總表
+let balloon = null; const agendaPick = [];
+function makeBalloon() {
+  const g = balloon = new THREE.Group(), k = new Kit(), col = ['#ec6a18', '#ffffff', '#5fae5a', '#ffffff'];
+  const pts = [[1.5, 0], [2.6, 1.4], [5, 4.4], [7.6, 8], [8.8, 11.2], [8.6, 14.4], [7, 17.2], [4.2, 19.2], [0.01, 20]].map(p => new THREE.Vector2(...p));
+  const curve = new THREE.SplineCurve(pts).getPoints(26); for (let i = 0; i < 16; i++) k.add(new THREE.LatheGeometry(curve, 3, i * Math.PI / 8, Math.PI / 8), col[i % 4], 0, 6, 0);
+  for (const a of [-1, 1]) for (const b of [-1, 1]) k.add(new THREE.CylinderGeometry(.05, .05, 4.2, 5), '#7a5a3c', a * 1.15, 4.2, b * 1.15);
+  k.box(0, 0, 0, 2.8, 2.1, 2.8, '#b9824d').box(0, 2.1, 0, 3.1, .25, 3.1, '#8a5a3c').box(0, .7, 0, 2.9, .2, 2.9, '#8a5a3c').cyl(0, -14.5, 0, .05, .05, 14.5, '#7a5a3c', 5);
+  k.box(0, -.35, 0, 11.4, .2, .2, '#8a5a3c');
+  const m = k.mesh(), t = sign('活動總表', 11, 3, { bg: '#1b5e35', fg: '#fff', two: 1 }); t.position.y = -2; g.add(m, t);
+  for (const o of [m, ...t.children]) { o.userData.sel = 'agenda'; agendaPick.push(o); }
+  g.position.set(wx(BALLOON[0]), 14.5, wz(BALLOON[1])); return g;
 }
 
 // ---------- 德育樓 1F ----------
