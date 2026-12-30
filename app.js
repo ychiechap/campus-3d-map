@@ -1,0 +1,296 @@
+// 操作、路線、面板
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const tw = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map(x => [x.type, x.value])); return { d: `${p.year}-${p.month}-${p.day}`, t: `${p.hour}:${p.minute}` }; };
+const st = { day: tw().d === EVENT.iso[9] ? 9 : 10, mode: 'out', char: 'blue', path: null, dest: null, sel: null, started: false, flat: 'out' };
+try { const c = localStorage.getItem('map-char'); if (CHARS.some(x => x.id === c)) st.char = c; } catch {}
+
+// ---------- 可走範圍與路線 ----------
+const boxHit = (x, z, cx, cz, w, d, r) => Math.abs(x - cx) < w / 2 + r && Math.abs(z - cz) < d / 2 + r;
+const inGate = (x, y) => x > 850 && x < 866 && y > GATES[0][0] && y < GATES[0][1];
+const NAV = {
+  out: { x0: wx(325), z0: wz(100), nx: 245, nz: 302, q: 1, free(x, z, r = .6) {
+    const X = x / S + OX, Y = z / S + OY;
+    if (!inPoly(X, Y, FENCE) && !inPoly(X, Y, LOT) && lineD(X, Y, WALK) > 22 && !inPoly(X, Y, SIDEWALK) && !inGate(X, Y)) return false;
+    const g = inGate(X, Y); if (g ? Math.min(Y - GATES[0][0], GATES[0][1] - Y) * S < r + .6 : lineD(X, Y, FENCE) * S < r + .45 || Math.hypot(X - FOUNTAIN.c[0], Y - FOUNTAIN.c[1]) * S < FOUNTAIN.r * S + .9 + r || boxHit(X, Y, ...GUARD, 9.5, 14, r / S)) return false;
+    return !BUILDINGS.some(b => { const a = -rad(b.rot), c = Math.cos(a), s = Math.sin(a), u = ((X - b.c[0]) * c - (Y - b.c[1]) * s) * S, v = ((X - b.c[0]) * s + (Y - b.c[1]) * c) * S; return b.parts.some(p => boxHit(u, v, p[0] * S, p[1] * S, p[2] * S, p[3] * S, r + .3)); });
+  } },
+  in: { x0: hx(105), z0: hz(555), nx: 134, nz: 54, q: .5, free(x, z, r = .45) {
+    const X = x / HS + HX, Y = z / HS + HY;
+    return inPoly(X, Y, HALL) && lineD(X, Y, HALL.concat([HALL[0]])) * HS > r + .3 && !boxHit(x, z, hx(DESK.x), hz(DESK.y), DESK.w * HS, 1.6, r) && !BOOTHS.some(b => boxHit(x, z, hx(b.x), hz(b.y), b.f === 'w' ? 1.9 : 3.3, b.f === 'w' ? 3.3 : 1.9, r));
+  } }
+};
+function grid(n) { if (!n.g) { n.g = new Uint8Array(n.nx * n.nz); const r = n.q > .6 ? .9 : .55; for (let j = 0; j < n.nz; j++) for (let i = 0; i < n.nx; i++) n.g[j * n.nx + i] = n.free(n.x0 + i * n.q, n.z0 + j * n.q, r) ? 1 : 0; } return n.g; }
+function snap(n, x, z) { // 最近的可走格
+  const g = grid(n), I = Math.round((x - n.x0) / n.q), J = Math.round((z - n.z0) / n.q); let best = -1, bd = 1e9;
+  for (let R = 0; R < 60 && (best < 0 || R * R <= bd); R++) for (let j = J - R; j <= J + R; j++) for (let i = I - R; i <= I + R; i++) { if (Math.max(Math.abs(i - I), Math.abs(j - J)) !== R || i < 0 || j < 0 || i >= n.nx || j >= n.nz || !g[j * n.nx + i]) continue; const d = (i - I) ** 2 + (j - J) ** 2; if (d < bd) bd = d, best = j * n.nx + i; }
+  return best;
+}
+function findPath(mode, from, to) {
+  const n = NAV[mode], g = grid(n), a = snap(n, ...from), b = snap(n, ...to), W = n.nx; if (a < 0 || b < 0) return null;
+  const G = new Float32Array(g.length).fill(1e9), P = new Int32Array(g.length).fill(-1), done = new Uint8Array(g.length), H = [], bx = b % W, bz = b / W | 0;
+  const h = i => Math.hypot(i % W - bx, (i / W | 0) - bz);
+  const push = (i, f) => { let k = H.length; H.push([f, i]); while (k) { const p = (k - 1) >> 1; if (H[p][0] <= H[k][0]) break; [H[p], H[k]] = [H[k], H[p]]; k = p; } };
+  const pop = () => { const t = H[0], e = H.pop(); if (H.length) { H[0] = e; let k = 0; for (;;) { let c = 2 * k + 1; if (c >= H.length) break; if (c + 1 < H.length && H[c + 1][0] < H[c][0]) c++; if (H[k][0] <= H[c][0]) break; [H[k], H[c]] = [H[c], H[k]]; k = c; } } return t[1]; };
+  G[a] = 0; push(a, h(a));
+  while (H.length) {
+    const c = pop(); if (done[c]) continue; done[c] = 1; if (c === b) break; const x = c % W, z = c / W | 0;
+    for (let dz = -1; dz < 2; dz++) for (let dx = -1; dx < 2; dx++) { const X = x + dx, Z = z + dz, i = Z * W + X; if (!(dx || dz) || X < 0 || Z < 0 || X >= W || Z >= n.nz || !g[i] || done[i] || (dx && dz && (!g[z * W + X] || !g[Z * W + x]))) continue; const q = G[c] + (dx && dz ? 1.4142 : 1); if (q < G[i]) { G[i] = q; P[i] = c; push(i, q + h(i)); } }
+  }
+  if (P[b] < 0 && a !== b) return null;
+  let L = []; for (let c = b; c >= 0; c = P[c]) L.unshift([n.x0 + (c % W) * n.q, n.z0 + (c / W | 0) * n.q]);
+  const see = (p, q) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]), m = Math.ceil(l / (n.q * .5)); for (let i = 1; i < m; i++) { const I = Math.round((p[0] + (q[0] - p[0]) * i / m - n.x0) / n.q), J = Math.round((p[1] + (q[1] - p[1]) * i / m - n.z0) / n.q); if (!g[J * W + I]) return false; } return true; };
+  const O = [L[0]]; let i = 0; while (i < L.length - 1) { let j = L.length - 1; while (j > i + 1 && !see(L[i], L[j])) j--; O.push(L[j]); i = j; }
+  return O;
+}
+const pathLen = (p, L) => { let d = 0, a = p; for (const b of L) d += Math.hypot(b[0] - a[0], b[1] - a[1]), a = b; return d; };
+
+// ---------- 3D ----------
+let R3 = null, cam, scenes = {}, me, blob, dots, ring, labels = [];
+const pos = { x: 0, z: 0, face: Math.PI }, view = { yaw: 0, pitch: .42, dist: 27, drag: 0 }, keys = {}, joy = { x: 0, y: 0 };
+const where = { out: null };
+function portraits() {
+  const sc = new THREE.Scene(); lights(sc, 0, 0, 8); const c = new THREE.PerspectiveCamera(26, 1, .1, 50); c.position.set(.9, 2.3, 8.2); c.lookAt(.02, 1.62, 0);
+  R3.setPixelRatio(1); R3.setSize(260, 260, false); R3.setClearColor(0, 0);
+  CHARS.forEach(o => { const m = mascot(o.id); animate(m, .5, 0); sc.add(m.g); R3.render(sc, c); o.img = $('view').toDataURL('image/png'); sc.remove(m.g); });
+}
+function setChar(id) {
+  st.char = id; try { localStorage.setItem('map-char', id); } catch {}
+  if (R3) { if (me) me.g.removeFromParent(); me = mascot(id); me.g.traverse(o => { o.castShadow = false; }); scenes[st.mode].add(me.g); }
+  document.querySelectorAll('.chars button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === id));
+}
+const charHTML = () => CHARS.map(c => `<button data-c="${c.id}" aria-pressed="${c.id === st.char}">${c.img ? `<img alt="" src="${c.img}">` : ''}${c.name}</button>`).join('');
+
+function initMarks() {
+  const g = new THREE.CircleGeometry(.42, 16); g.rotateX(-Math.PI / 2);
+  dots = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: '#1f6fd0' }), 400); dots.count = 0; dots.frustumCulled = false;
+  const t = new THREE.TorusGeometry(1.1, .16, 8, 36); t.rotateX(Math.PI / 2); ring = new THREE.Mesh(t, new THREE.MeshBasicMaterial({ color: '#1f6fd0' })); ring.visible = false;
+  const b = new THREE.CircleGeometry(.75, 24); b.rotateX(-Math.PI / 2); blob = new THREE.Mesh(b, new THREE.MeshBasicMaterial({ color: '#17301c', transparent: true, opacity: .28, depthWrite: false }));
+}
+function drawDots() {
+  if (!R3) return; dots.count = 0; ring.visible = false; if (!st.path) return;
+  const o = new THREE.Object3D(), gap = st.mode === 'in' ? 1.3 : 2.4; let a = [pos.x, pos.z], n = 0, left = gap;
+  for (const b of st.path) { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); let d = left; while (d < l && n < 400) { o.position.set(a[0] + (b[0] - a[0]) * d / l, st.mode === 'in' ? .1 : .3, a[1] + (b[1] - a[1]) * d / l); o.scale.setScalar(st.mode === 'in' ? .6 : 1); o.updateMatrix(); dots.setMatrixAt(n++, o.matrix); d += gap; } left = d - l; a = b; }
+  dots.count = n; dots.instanceMatrix.needsUpdate = true; ring.visible = true; ring.position.set(a[0], .3, a[1]);
+}
+function setMode(m, x, z, yaw = 0) {
+  st.mode = m; const s = scenes[m]; if (s) { s.add(me.g, blob, dots, ring); R3.shadowMap.needsUpdate = true; }
+  pos.x = x; pos.z = z; view.yaw = yaw; pos.face = yaw + Math.PI; view.dist = m === 'in' ? 18 : 27; view.pitch = m === 'in' ? .62 : .42; view.turn = null; view.jump = true; stop(true); $('enter').hidden = true;
+}
+const wipe = () => { const w = $('wipe'); w.classList.remove('go'); void w.offsetWidth; w.classList.add('go'); };
+const goIn = () => { if (st.day !== 10) setDay(10); where.out = null; wipe(); setMode('in', hx(254), hz(940)); };
+// 走進德育樓南側就到 1F 攤位；在 1F 走出入口就回到校園
+function walkThrough(vx, vz) {
+  const sp = Math.hypot(vx, vz);
+  if (st.mode === 'in') { if (vz > sp * .5 && pos.z > hz(1035) - 1.3 && pos.x > hx(HALL_DOOR[0]) && pos.x < hx(HALL_DOOR[1])) { closePanel(); goOut(); } return; }
+  if (st.day !== 10 || (st.walk && st.dest && !st.chain)) return;
+  const b = byId('deyu'), a = -rad(b.rot), c = Math.cos(a), s = Math.sin(a), X = pos.x - wx(b.c[0]), Z = pos.z - wz(b.c[1]), u = X * c - Z * s, gap = X * s + Z * c - b.parts[0][3] * S / 2, into = -(vx * s + vz * c) / sp;
+  const atDoor = Math.abs(u - b.door[0] * S) < 4.5;
+  if (gap > 0 && gap < (atDoor ? 2.6 : 1.5) && Math.abs(u) < b.parts[0][2] * S / 2 && into > .5) { closePanel(); st.chain ? arrive() : goIn(); }
+}
+const goOut = () => { wipe(); const p = doorOf(byId('deyu')); setMode('out', wx(p[0]), wz(p[1]) + 2, 0); pos.face = 0; };
+
+function makeLabels() {
+  const add = (mode, x, y, z, pri, cls, id, html) => { const e = document.createElement('button'); e.className = cls; e.tabIndex = -1; e.innerHTML = html; e.onclick = () => select(id); $('labels').append(e); labels.push({ e, mode, v: new THREE.Vector3(x, y, z), pri, id, w: 0 }); return e; };
+  BUILDINGS.forEach(b => { const o = buildings.find(q => q.b === b); add('out', wx(b.c[0]), o.H + 2, wz(b.c[1]), 5, '', b.id, ''); });
+  PLACES.forEach(p => add('out', wx((p.at || p.p)[0]), p.id === 'entrance' ? 9 : p.id === 'plaza' ? 7.5 : 5, wz((p.at || p.p)[1]), 3, 'spot', p.id, esc(p.name)));
+  BOOTHS.forEach(b => add('in', hx(b.x), 4.2, hz(b.y), 4, 'booth', 'booth-' + b.n, b.n));
+  dayLabels();
+}
+function dayLabels() { labels.forEach(l => { const b = BUILDINGS.find(b => b.id === l.id); if (!b) return; const ev = b.ev && b.ev[st.day]; l.e.className = ev ? 'on' : ''; l.pri = ev ? 9 : 5; l.e.innerHTML = esc(b.name) + (ev ? `<span>${esc(ev.length > 1 && !ev[0].booths ? ev[0].title + '等' : ev[0].booths ? '24 個闖關攤位' : ev[0].title)}</span>` : ''); l.w = 0; }); }
+const V = window.THREE && new THREE.Vector3();
+let tick = 0;
+function placeLabels() {
+  const W = innerWidth, H = innerHeight, used = [], draw = [];
+  for (const l of labels) {
+    let show = l.mode === st.mode; if (show) { V.copy(l.v).project(cam); const d = Math.hypot(l.v.x - pos.x, l.v.z - pos.z); l.d = d; show = V.z < 1 && Math.abs(V.x) < 1.05 && (l.pri > 3 && st.mode === 'out' ? V.y > -1 && V.y < 5 : Math.abs(V.y) < 1.05) && (st.mode === 'in' || d < 175); l.x = (V.x + 1) / 2 * W; l.y = (1 - V.y) / 2 * H; if (l.pri > 3 && st.mode === 'out') l.y = Math.max(l.y, 146); }
+    if (!show) { l.want = 0; continue; }
+    if (l.mode === 'in') { const n = +l.id.slice(6), near = l.d < 5.2 || st.sel === l.id; if (near !== l.near) { l.near = near; l.w = 0; l.e.textContent = near ? `${n} ${BOOTHS[n - 1].name}` : n; l.e.classList.toggle('near', near); } }
+    l.e.classList.toggle('sel', st.sel === l.id); draw.push(l);
+  }
+  draw.sort((a, b) => (b.id === st.sel) - (a.id === st.sel) || b.pri - a.pri || a.d - b.d);
+  for (const l of draw) {
+    if (!l.w) { l.e.style.display = ''; l.w = l.e.offsetWidth; l.h = l.e.offsetHeight; }
+    const x = Math.max(6, Math.min(W - l.w - 6, l.x - l.w / 2)), r = [x, l.y - l.h, x + l.w, l.y]; l.want = !used.some(u => r[0] < u[2] + 3 && r[2] > u[0] - 3 && r[1] < u[3] + 3 && r[3] > u[1] - 3) && (l.y > 84 || Math.abs(l.x - W / 2) < W / 5);
+    if (l.want) { used.push(r); l.e.style.transform = `translate(${x.toFixed(1)}px,${r[1].toFixed(1)}px)`; }
+  }
+  for (const l of labels) { const d = l.want ? '' : 'none'; if (l.e.style.display !== d) l.e.style.display = d; }
+}
+function fade(dt) { // 擋住角色的建築變透明
+  const c = cam.position; for (const o of buildings) {
+    let hit = false; if (st.started) { const a = rad(o.b.rot), cs = Math.cos(a), sn = Math.sin(a), L = (x, z) => { const X = x - o.g.position.x, Z = z - o.g.position.z; return [X * cs + Z * sn, -X * sn + Z * cs]; }, A = L(c.x, c.z), B = L(pos.x, pos.z);
+      for (let i = 1; i < 24 && !hit; i++) { const t = i / 24, y = c.y + (1.6 - c.y) * t; if (y > o.H) continue; hit = o.P.some(p => boxHit(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, p[0], p[1], p[2], p[3], 1)); } }
+    const want = hit ? .2 : 1; if (o.mat.opacity !== want) { o.mat.opacity += (want - o.mat.opacity) * Math.min(1, dt * 8); if (Math.abs(o.mat.opacity - want) < .02) o.mat.opacity = want; const t = o.mat.opacity < 1; if (o.mat.transparent !== t) { o.mat.transparent = t; o.mat.needsUpdate = true; } }
+  }
+}
+let last = 0, slow = 0, frames = 0, tgt;
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || .016), real = now - last; last = now; if (!$('panel').hidden && $('panel').className === 'map') return;
+  frames++; if (frames > 30 && real > 42 && real < 400) { if (++slow === 60 && R3.getPixelRatio() > 1) { R3.setPixelRatio(1); size(); } }
+  const t = now / 1000, n = NAV[st.mode]; let vx = 0, vz = 0;
+  if (!st.started) { const f = FOUNTAIN.c, fx = wx(f[0]), fz = wz(f[1]), p = innerWidth / innerHeight; cam.position.set(fx + Math.max(15, 13 / p), 5.4, fz + (calm ? 1 : Math.sin(t * .3) * 2)); const wide = innerWidth >= 760; cam.lookAt(fx, wide ? 4.4 : 1.2, fz); if (view.off !== 'i') { view.off = 'i'; wide ? cam.setViewOffset(innerWidth, innerHeight, 210, 0, innerWidth, innerHeight) : cam.clearViewOffset(); } fade(dt); R3.render(scenes.out, cam); return; }
+  let ix = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0) + joy.x, iy = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0) + joy.y; if (keys.q) view.yaw += dt * 1.8; if (keys.e) view.yaw -= dt * 1.8;
+  const il = Math.hypot(ix, iy), top = st.mode === 'in' ? 5.5 : 9;
+  if (il > .12) { if (st.walk) { st.walk = false; if (!st.dest) stop(true); } const m = Math.min(1, il) / il * top, c = Math.cos(view.yaw), s = Math.sin(view.yaw); vx = (ix * c + iy * s) * m; vz = (-ix * s + iy * c) * m; if (st.mode === 'out' && now - view.drag > 1400 && iy < .5) view.yaw -= ix / il * dt * .55; }
+  else if (st.walk && st.path) { const p = st.path[0], d = Math.hypot(p[0] - pos.x, p[1] - pos.z); if (d < .25) st.path.shift(); else { const m = Math.min(top * 1.1, d / dt); vx = (p[0] - pos.x) / d * m; vz = (p[1] - pos.z) / d * m; } if (st.path && !st.path.length) arrive();
+    if (st.path && st.mode === 'out' && now - view.drag > 1400 && (vx || vz)) { let q = Math.atan2(-vx, -vz) - view.yaw; q = Math.atan2(Math.sin(q), Math.cos(q)); view.yaw += q * dt * (calm ? .3 : .9); } }
+  let sp = Math.hypot(vx, vz);
+  if (sp > .01) {
+    const free = st.walk || !n.free(pos.x, pos.z); let ok = false;
+    for (const a of [0, .26, -.26, .55, -.55, .9, -.9, 1.25, -1.25]) { const c = Math.cos(a), s = Math.sin(a), x = pos.x + (vx * c - vz * s) * dt * c, z = pos.z + (vx * s + vz * c) * dt * c; if (free ? a === 0 : n.free(x, z)) { pos.x = x; pos.z = z; ok = true; break; } } if (!ok) sp = 0;
+    let q = Math.atan2(vx, vz) - pos.face; q = Math.atan2(Math.sin(q), Math.cos(q)); pos.face += q * Math.min(1, dt * 12);
+  }
+  if ((vx || vz) && st.started) walkThrough(vx, vz);
+  // 偏離路線時從現在位置重新規劃
+  if (st.dest && st.path && !st.walk && sp && ++tick % 25 === 0) { const L = findPath(st.mode, [pos.x, pos.z], st.goal); if (L) st.path = L.slice(1); if (st.path.length && pathLen([pos.x, pos.z], st.path) < 2.5) arrive(); }
+  me.g.position.set(pos.x, st.mode === 'in' ? .02 : .12, pos.z); me.g.rotation.y = pos.face; me.g.scale.setScalar(st.mode === 'in' ? .72 : 1); blob.position.set(pos.x, st.mode === 'in' ? .06 : .24, pos.z); animate(me, calm && !sp ? 0 : t, sp);
+  if (ring.visible) ring.scale.setScalar(1 + Math.sin(t * 4) * .1);
+  // 進出口
+  if (frames % 6 === 0) {
+    const dp = doorOf(byId('deyu')), near = st.mode === 'out' ? Math.hypot(pos.x - wx(dp[0]), pos.z - wz(dp[1])) < 7 : pos.z > hz(975) && pos.x > hx(172) - 1 && pos.x < hx(337) + 1; const b = $('enter'), tx = st.mode === 'out' ? (st.day === 10 ? '進入 1F 攤位' : '看 1/10 攤位') : '離開德育樓';
+    if (b.textContent !== tx) b.textContent = tx; const show = st.mode === 'in' || near; if (b.hidden === show) b.hidden = !show; if (st.path) { drawDots(); tripText(); }
+  }
+  if (view.turn != null) { let q = view.turn - view.yaw; q = Math.atan2(Math.sin(q), Math.cos(q)); view.yaw += q * Math.min(1, dt * 4); if (Math.abs(q) < .02 || il > .12 || now - view.drag < 200) view.turn = null; }
+  const h = view.pitch, mob = innerWidth < 760 && !$('panel').hidden; const T = tgt ||= new THREE.Vector3(pos.x, 1.8, pos.z); const k = view.jump ? 1 : Math.min(1, dt * 9); T.x += (pos.x - T.x) * k; T.z += (pos.z - T.z) * k; view.jump = false;
+  cam.position.set(T.x + Math.sin(view.yaw) * Math.cos(h) * view.dist, 1.8 + Math.sin(h) * view.dist, T.z + Math.cos(view.yaw) * Math.cos(h) * view.dist); cam.lookAt(T.x, 1.8, T.z);
+  const off = mob ? innerHeight * .24 : 0; if (off !== view.off) { view.off = off; off ? cam.setViewOffset(innerWidth, innerHeight, 0, off, innerWidth, innerHeight) : cam.clearViewOffset(); }
+  if (st.mode === 'out') fade(dt); R3.render(scenes[st.mode], cam); placeLabels();
+}
+function size() { R3.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < .8 ? 58 : 46; view.off = -1; cam.updateProjectionMatrix(); }
+
+// ---------- 帶路 ----------
+function stop(quiet) { st.path = null; st.walk = false; st.dest = st.goal = null; st.chain = null; $('trip').hidden = true; drawDots(); }
+function tripText() { if (!st.dest || !st.path) return; const d = pathLen([pos.x, pos.z], st.path); $('tripText').textContent = `前往 ${st.dest}${st.mode === 'out' ? `　約 ${Math.max(5, Math.round(d / 5) * 5)} 公尺` : ''}`; $('tripStop').textContent = st.walk ? '停止' : '繼續走'; }
+function route(name, goal) { const L = findPath(st.mode, [pos.x, pos.z], goal); if (!L) return false; st.path = L.slice(1); if (!st.path.length) st.path = [goal]; st.goal = L[L.length - 1]; st.dest = name; st.walk = true; $('trip').hidden = !name; tripText(); drawDots(); return true; }
+const boothYaw = b => ({ s: 0, n: Math.PI, w: -Math.PI / 2 })[b.f];
+function arrive() { const c = st.chain; const id = st.arriveId; stop(); st.arriveId = null; if (id && id.startsWith('booth-')) { view.turn = boothYaw(BOOTHS[id.slice(6) - 1]); pos.face = view.turn + Math.PI; } if (c) return c(); if (id && $('panel').hidden) select(id, true); }
+// 目標：建築、地點或攤位；jump 為 true 時直接到達
+function guide(id, jump) {
+  closePanel(); if (!R3) return openMap(id.startsWith('booth') ? 'in' : 'out'); if (!st.started) begin();
+  const bn = id.startsWith('booth-') && BOOTHS[id.slice(6) - 1];
+  if (bn || id === 'hall') {
+    if (st.day !== 10) setDay(10); const nm = bn ? `${bn.n} ${bn.name}` : '德育樓 1F', inside = () => { if (st.mode !== 'in') goIn(); if (bn) { st.sel = id; if (jump) { const p = boothSpot(bn), n = NAV.in, i = snap(n, ...p); pos.x = n.x0 + (i % n.nx) * n.q; pos.z = n.z0 + (i / n.nx | 0) * n.q; pos.face = { s: Math.PI, n: 0, w: Math.PI / 2 }[bn.f]; view.yaw = boothYaw(bn); view.jump = true; select(id, true); } else { st.arriveId = id; route(nm, boothSpot(bn)); } } };
+    if (st.mode === 'in' || jump) return inside();
+    const p = doorOf(byId('deyu')); route(nm, [wx(p[0]), wz(p[1])]); st.chain = inside; return;
+  }
+  const w = id.startsWith('wc-') && toilets()[id.slice(3)], o = w ? null : byId(id), p = w ? w.p : doorOf(o), name = w ? `${w.b.name}廁所` : o.name; if (st.mode === 'in') goOut();
+  st.sel = w ? null : id; if (jump) { const n = NAV.out, i = snap(n, wx(p[0]), wz(p[1])); setMode('out', n.x0 + (i % n.nx) * n.q, n.z0 + (i / n.nx | 0) * n.q); select(id, true); } else { st.arriveId = w ? null : id; route(name, [wx(p[0]), wz(p[1])]); }
+}
+
+// ---------- 面板 ----------
+function panel(html, cls = '') { const p = $('panel'); p.className = cls; $('body').innerHTML = html; p.hidden = false; $('body').scrollTop = 0; p.scrollTop = 0; }
+function closePanel() { $('panel').hidden = true; $('panel').className = ''; st.sel = null; if (!R3) openMap(st.flat); }
+const acts = (id, extra = '') => `<div class="acts">${R3 ? `<button class="main" data-go="${id}">帶我走過去</button><button class="alt" data-jump="${id}">直接到這裡</button>` : `<button class="alt" data-map="${id.startsWith('booth') ? 'in' : 'out'}">回平面地圖</button>`}${extra}</div>`;
+const nowTag = (day, a, b) => { const n = tw(); return n.d !== EVENT.iso[day] ? '' : n.t >= a && n.t < b ? '<span class="now">進行中</span>' : ''; };
+const boothRow = b => `<li><button data-sel="booth-${b.n}"><i>${b.n}</i><span>${esc(b.name)}</span></button></li>`;
+function dayHTML(b, d) {
+  const E = b.ev[d]; if (!E) return `<section class="day off"><h3>${EVENT.days[d]}</h3><div class="ev">這天沒有安排活動</div></section>`;
+  return `<section class="day"><h3>${EVENT.days[d]}</h3>${E.map(e => `<div class="ev">${e.where ? `<em>${e.where}</em>` : ''}<b>${esc(e.title)}</b>${e.items ? `<ul>${e.items.map(i => `<li><time>${i[0]}~${i[1]}</time><span>${esc(i[2])}${nowTag(d, i[0], i[1])}</span></li>`).join('')}</ul>` : ''}</div>${e.booths && d === st.day ? `<ul class="list">${BOOTHS.map(boothRow).join('')}</ul>` : ''}`).join('')}</section>`;
+}
+function select(id, keep) {
+  if (st.started || !R3) st.sel = id;
+  const m = /^booth-(\d+)$/.exec(id);
+  if (m && BOOTHS[m[1] - 1]) { const b = BOOTHS[m[1] - 1]; return panel(`<h2><span class="num">${b.n}</span>${esc(b.name)}</h2><p class="sub">1/10（日）德育樓 1F 科技創意攤位闖關活動</p>${keep ? '' : acts(id)}`); }
+  if (id === 'hall') id = 'deyu';
+  const o = byId(id); if (!o) return;
+  const nav = q => `<a class="alt" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q)}">用 Google 地圖導航</a>`;
+  if (!o.c) return panel(`<h2>${esc(o.name)}</h2>${o.sub ? `<p class="sub">${esc(o.sub)}</p>` : ''}${o.note ? `<p>${esc(o.note)}</p>` : ''}${keep && !/^(parking|entrance|gate)$/.test(id) ? '' : acts(id, id === 'parking' ? nav('國立羅東高級商業職業學校') : id === 'entrance' || id === 'gate' ? nav('24.675006,121.7590891') : '')}`);
+  const other = st.day === 9 ? 10 : 9;
+  panel(`<h2>${esc(o.name)}</h2>${o.wcText ? `<p class="sub">廁所：${esc(o.wcText)}</p>` : ''}${id === 'deyu' && st.day === 10 ? acts('hall') : keep ? '' : acts(id)}${o.ev ? dayHTML(o, st.day) + dayHTML(o, other) : `<p>${esc(o.note || '這棟沒有安排活動。')}</p>`}`);
+}
+function openFind() {
+  panel(`<h2>找攤位、活動、地點</h2><input id="q" type="search" placeholder="輸入單位名稱或攤位編號" autocomplete="off" aria-label="搜尋"><ul class="list" id="res"></ul>`);
+  const items = [...BOOTHS.map(b => ({ id: 'booth-' + b.n, i: b.n, t: b.name, s: '德育樓 1F', k: `${b.n} ${b.name} 德育樓 攤位` })), ...BUILDINGS.map(b => { const ev = Object.entries(b.ev || {}).flatMap(([d, E]) => E.flatMap(e => [e.title, ...(e.items || []).map(i => i[2])])); return { id: b.id, i: '樓', p: 1, t: b.name, s: [...new Set(ev)].join('、'), k: b.name + ev.join(' ') }; }), ...PLACES.map(p => ({ id: p.id, i: '點', p: 1, t: p.name, s: p.sub, k: p.name + p.sub + '停車 導航' .slice(0, p.id === 'parking' ? 9 : 0) }))];
+  const norm = s => s.toLowerCase().replace(/台/g, '臺').replace(/\s/g, ''), show = () => { const q = norm($('q').value), L = items.filter(x => !q || (/^\d+$/.test(q) ? String(x.i).startsWith(q) : norm(x.k).includes(q))); $('res').innerHTML = L.map(x => `<li><button data-sel="${x.id}"><i class="${x.p ? 'p' : ''}">${x.i}</i><span>${esc(x.t)}${x.s ? `<small>${esc(x.s)}</small>` : ''}</span></button></li>`).join('') || '<li class="sub">找不到，換個關鍵字試試。</li>'; };
+  $('q').oninput = show; show(); if (matchMedia('(hover:hover)').matches) $('q').focus();
+}
+function openWc() {
+  const p = st.mode === 'in' ? doorOf(byId('deyu')).map((v, i) => i ? wz(v) : wx(v)) : [pos.x, pos.z];
+  const L = toilets().map((t, i) => ({ ...t, i, L: R3 && findPath('out', p, [wx(t.p[0]), wz(t.p[1])]) })).map(t => ({ ...t, d: t.L ? pathLen(p, t.L) : 0 })).sort((a, b) => a.d - b.d);
+  const seen = {}; panel(`<h2>廁所</h2><p class="sub">${R3 ? '由近到遠排列，' : ''}依海報標示，都在建築物裡面。</p><ul class="list">${L.map(t => `<li><button data-go="wc-${t.i}"><i class="w">WC</i><span>${esc(t.b.name)}<small>${esc(t.b.wcText)}</small></span>${R3 ? `<small>約 ${Math.max(5, Math.round(t.d / 5) * 5)} 公尺</small>` : ''}</button></li>`).join('')}</ul>`);
+}
+function openChar() { panel(`<h2>換角色</h2><div class="chars">${charHTML()}</div>`); }
+
+// ---------- 平面地圖 ----------
+const P2 = L => L.map(p => p.map(v => v.toFixed(1)).join()).join(' ');
+function openMap(k = st.mode) {
+  st.flat = k; const act = id => `role="button" tabindex="0" data-sel="${id}"`;
+  let v, svg, W;
+  if (k === 'out') {
+    v = [318, 62, 600, 780]; W = 620;
+    const vt = (b, t) => b.parts[0][3] > b.parts[0][2] * 1.5 ? [...t].map((c, i) => `<tspan x="0" y="${(i - (t.length - 1) / 2) * 16}">${c}</tspan>`).join('') : t;
+    svg = `<rect x="0" y="0" width="1200" height="1000" fill="#eef7e6"/><polyline points="${P2(FENCE)}" fill="#fff" stroke="#c8ccc6" stroke-width="5"/>
+    ${ROADS.map(r => `<polyline points="${P2(r.pts)}" fill="none" stroke="#f3e6a8" stroke-width="${r.w}"/><text transform="translate(${r.at}) rotate(${r.deg})" font-size="13" fill="#5b5338">${r.name}</text>`).join('')}
+    <g ${act('track')}><polygon points="${P2(oval(...TRACK.c, TRACK.rx, TRACK.ry, TRACK.rot))}" fill="#dfe6da"/><polygon points="${P2(oval(...TRACK.c, TRACK.rx - 14, TRACK.ry - 14, TRACK.rot))}" fill="#f4f7f1"/><text x="598" y="450" font-size="15" fill="#5b6b5f">操場</text></g>
+    <g ${act('parking')}><polygon points="${P2(LOT)}" fill="#dfe3dc"/><circle cx="398" cy="690" r="15" fill="#ec6a18"/><text x="398" y="691" font-size="18" fill="#fff">P</text><text x="398" y="664" font-size="13" fill="#24352a">羅東高商</text><text x="398" y="719" font-size="14" fill="#b84a08">免費停車區</text></g>
+    <polyline points="${P2(WALK)}" fill="none" stroke="#24352a" stroke-width="2.5" stroke-dasharray="7 6"/>
+    ${BUILDINGS.map(b => { const on = b.ev && b.ev[st.day], f = on ? '#ec6a18' : '#dcdedb'; return `<g ${act(b.id)} aria-label="${b.name}" transform="translate(${b.c}) rotate(${b.rot})">${b.parts.map(p => `<rect x="${p[0] - p[2] / 2}" y="${p[1] - p[3] / 2}" width="${p[2]}" height="${p[3]}" rx="4" fill="${f}"/>`).join('')}<text font-size="15" fill="${on ? '#fff' : '#24352a'}">${vt(b, b.name)}</text></g>`; }).join('')}
+    ${toilets().map(({ b, p }) => { const q = [p[0] + (b.c[0] - p[0]) * .14, p[1] + (b.c[1] - p[1]) * .14]; return `<g transform="translate(${q[0].toFixed(1)} ${q[1].toFixed(1)})"><circle r="7.5" fill="#2f7fba" stroke="#fff"/><text font-size="8" fill="#fff">WC</text></g>`; }).join('')}
+    <g ${act('plaza')}><circle cx="${FOUNTAIN.c[0]}" cy="${FOUNTAIN.c[1]}" r="12" fill="#7cc4ea"/><text x="822" y="283" font-size="12" fill="#1b5e35">吉祥物廣場</text></g><g ${act('guard')}><rect x="843" y="210" width="10" height="14" rx="3" fill="#555"/><text x="819" y="221" font-size="12" fill="#24352a">警衛室</text></g>
+    ${GATES.map(([a, b], i) => `<path d="M859 ${a}V${b}" stroke="#fff" stroke-width="7"/><path d="M859 ${a}V${b}" stroke="#6b5d4c" stroke-width="${i ? 4 : 0}" stroke-dasharray="3 2"/>`).join('')}<g ${act('gate')}><rect x="867" y="227" width="46" height="26" rx="9" fill="#1b5e35"/><path d="M866 231l-13 9 13 9z" fill="#1b5e35"/><text x="890" y="241" font-size="16" fill="#fff">大門</text></g>
+    <g ${act('entrance')}><rect x="462" y="190" width="58" height="26" rx="9" fill="#1b5e35"/><path d="M522 203l14 9-13 9z" fill="#1b5e35"/><text x="491" y="203" font-size="16" fill="#fff">入口</text></g>`;
+  } else {
+    v = [90, 540, 1245, 590]; W = 780;
+    svg = `<rect x="0" y="0" width="1500" height="1300" fill="#eef7e6"/><path d="M150 562H990Q1030 562 1030 602V817Q1030 847 1060 847H1272Q1312 847 1312 887V995Q1312 1035 1272 1035H150Q110 1035 110 995V602Q110 562 150 562Z" fill="#fbdcc8" stroke="#ec6a18" stroke-width="11"/><rect x="172" y="1024" width="165" height="20" fill="#f9c6b0"/><rect x="806" y="1024" width="152" height="20" fill="#f9c6b0"/>
+    <rect x="340" y="952" width="268" height="72" rx="36" fill="#a5d38a"/><text x="474" y="978" font-size="32" fill="#1b5e35">服務台</text><text x="474" y="1007" font-size="20" fill="#24352a">闖關卡／兌獎</text><path d="M254 1050l17 26h-9v20h-16v-20h-9z" fill="#ec6a18"/><text x="254" y="1112" font-size="26" fill="#b84a08">攤位闖關活動入口</text>
+    ${BOOTHS.map(b => `<g ${act('booth-' + b.n)} aria-label="${b.n} ${esc(b.name)}"><rect x="${b.x - 33}" y="${b.y - 38}" width="66" height="76" rx="19" fill="${st.sel === 'booth-' + b.n ? '#1b5e35' : '#ec6a18'}"/><text x="${b.x}" y="${b.y}" font-size="38" fill="#fff">${b.n}</text></g>`).join('')}`;
+  }
+  if (R3 && st.started && st.mode === k) { const p = k === 'out' ? [pos.x / S + OX, pos.z / S + OY] : [pos.x / HS + HX, pos.z / HS + HY], r = k === 'out' ? 8 : 15; if (st.path) svg += `<polyline points="${P2([p, ...st.path.map(q => k === 'out' ? [q[0] / S + OX, q[1] / S + OY] : [q[0] / HS + HX, q[1] / HS + HY])])}" fill="none" stroke="#1f6fd0" stroke-width="${r / 2}" stroke-dasharray="${r} ${r * .7}"/>`; svg += `<circle id="you" cx="${p[0]}" cy="${p[1]}" r="${r}" fill="#1f6fd0" stroke="#fff" stroke-width="${r / 3}"/><text x="${p[0]}" y="${p[1] - r * 2}" font-size="${r * 1.7}" fill="#1f6fd0" stroke="#fff" stroke-width="4" paint-order="stroke">你在這裡</text>`; }
+  const w = Math.max(W, innerWidth > 900 ? Math.min(innerWidth, k === 'in' ? 1300 : 900) : W);
+  panel(`<div class="head"><h2>平面地圖</h2><div class="seg"><button data-map="out" aria-pressed="${k === 'out'}">全區</button><button data-map="in" aria-pressed="${k === 'in'}">德育樓 1F</button></div></div><div class="sheet"><svg viewBox="${v}" width="${w}" height="${w * v[3] / v[2]}">${svg}</svg>${k === 'in' ? `<ul class="list" style="padding:12px 16px;position:sticky;left:0;width:min(100%,640px)">${BOOTHS.map(boothRow).join('')}</ul>` : ''}</div>`, 'map');
+  $('close').hidden = !R3; const sh = document.querySelector('.sheet'), y = $('you'); const f = k === 'out' ? (y ? [+y.getAttribute('cx'), +y.getAttribute('cy')] : [700, 260]) : [y ? +y.getAttribute('cx') : 500, 540]; sh.scrollLeft = (f[0] - v[0]) / v[2] * w - innerWidth / 2; sh.scrollTop = k === 'in' ? 0 : (f[1] - v[1]) / v[2] * w - sh.clientHeight / 2;
+}
+
+// ---------- 事件 ----------
+function setDay(d) { st.day = d; $('d9').setAttribute('aria-pressed', d === 9); $('d10').setAttribute('aria-pressed', d === 10); dayLabels(); if (d === 9 && st.mode === 'in' && R3) goOut(); }
+$('d9').onclick = () => { setDay(9); refresh(); }; $('d10').onclick = () => { setDay(10); refresh(); };
+function refresh() { if ($('panel').hidden) return; if ($('panel').className === 'map') openMap(st.flat); else if (st.sel) select(st.sel); }
+$('bFind').onclick = openFind; $('bMap').onclick = () => openMap(); $('bWc').onclick = openWc; $('bChar').onclick = openChar;
+$('close').onclick = closePanel; $('enter').onclick = () => { closePanel(); st.mode === 'out' ? goIn() : goOut(); };
+$('tripStop').onclick = () => { if (st.walk) stop(); else { const g = st.goal, d = st.dest, c = st.chain; route(d, g); st.chain = c; } };
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-go],[data-jump],[data-sel],[data-map],[data-c]'); if (!b) return; const d = b.dataset;
+  if (d.go) guide(d.go); else if (d.jump) guide(d.jump, true); else if (d.sel) select(d.sel); else if (d.map) openMap(d.map); else if (d.c) setChar(d.c);
+});
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return; if (e.key === 'Escape') return void closePanel(); if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset && e.target.closest('svg')) { e.preventDefault(); return select(e.target.dataset.sel); }
+  if (e.ctrlKey || e.metaKey || e.altKey) return; keys[e.key.toLowerCase()] = true; if (e.key.startsWith('Arrow') && $('panel').hidden) e.preventDefault();
+});
+document.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; joy.x = joy.y = 0; });
+{ // 搖桿
+  const s = $('stick'), k = s.firstElementChild; let id = null; const mv = e => { const r = s.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1; const l = Math.max(1, Math.hypot(x, y)); joy.x = x / l; joy.y = y / l; k.style.transform = `translate(${joy.x * 38}px,${joy.y * 38}px)`; };
+  s.onpointerdown = e => { id = e.pointerId; s.setPointerCapture(id); mv(e); }; s.onpointermove = e => { if (e.pointerId === id) mv(e); }; s.onpointerup = s.onpointercancel = s.onlostpointercapture = () => { id = null; joy.x = joy.y = 0; k.style.transform = ''; };
+}
+{ // 拖曳視角、縮放、點選
+  const c = $('view'), P = new Map(); let moved = 0, pinch = 0; const zoom = f => { view.dist = Math.max(9, Math.min(st.mode === 'in' ? 40 : 75, view.dist * f)); };
+  c.onpointerdown = e => { c.setPointerCapture(e.pointerId); if (!P.size) moved = 0; P.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; };
+  c.onpointermove = e => { const o = P.get(e.pointerId); if (!o) return; const dx = e.clientX - o[0], dy = e.clientY - o[1]; P.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(dx) + Math.abs(dy);
+    if (P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom(pinch / d); pinch = d; moved += 20; } else if (moved > 8) { view.yaw -= dx * .006; view.pitch = Math.max(.2, Math.min(1.35, view.pitch + dy * .005)); view.drag = performance.now(); } };
+  c.onpointercancel = e => P.delete(e.pointerId);
+  c.onpointerup = e => { P.delete(e.pointerId); if (moved > 8 || !st.started || P.size) return;
+    const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), cam);
+    const h = r.intersectObjects(st.mode === 'in' ? boothMeshes : buildings.filter(o => o.mat.opacity > .9).map(o => o.mesh), false)[0]; if (h) return select(h.object.userData.n ? 'booth-' + h.object.userData.n : h.object.userData.id);
+    const t = r.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3()); if (!t) return; if (!$('panel').hidden) closePanel();
+    const n = NAV[st.mode]; if (n.free(t.x, t.z, .3)) route('', [t.x, t.z]); };
+  c.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(e.deltaY * .001)); }, { passive: false });
+}
+function begin() { document.body.classList.remove('intro'); $('start').hidden = true; if (!st.started) { st.started = true; const p = byId('plaza').p; setMode('out', wx(p[0]), wz(p[1]) - 3, Math.PI / 2); } $('view').focus({ preventScroll: true }); }
+const target = () => { const h = location.hash.slice(1); return /^booth-([1-9]|1\d|2[0-4])$/.test(h) || byId(h) ? h : null; };
+const follow = () => { const t = target(); if (t) select(t); };
+$('go').onclick = () => { begin(); follow(); }; $('goFlat').onclick = () => { begin(); openMap('out'); }; addEventListener('hashchange', () => { if (st.started || !R3) follow(); });
+function flatOnly(e) { if (e) console.warn(e); R3 = null; document.body.classList.add('no3d'); document.body.classList.remove('intro'); $('start').hidden = true; openMap('out'); follow(); }
+
+setDay(st.day); $('pick').innerHTML = charHTML();
+async function boot() {
+  try {
+    if (!window.THREE) throw Error('3D 元件沒有載入');
+    R3 = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, alpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
+    R3.shadowMap.enabled = true; R3.shadowMap.type = THREE.PCFSoftShadowMap; portraits(); $('pick').innerHTML = charHTML();
+    await Promise.race([Promise.all([document.fonts.load('800 40px "Chiron GoRound TC"', BOOTHS.map(b => b.name).join('') + '服務台闖關卡兌獎會場入口廁所攤位活動'), new Promise(r => setTimeout(r, 30))]), new Promise(r => setTimeout(r, 3500))]).catch(() => {});
+    R3.shadowMap.autoUpdate = false; R3.shadowMap.needsUpdate = true; R3.setPixelRatio(Math.min(devicePixelRatio, 1.75)); cam = new THREE.PerspectiveCamera(46, 1, .5, 700);
+    scenes.out = buildCampus(); scenes.in = buildHall(); initMarks(); makeLabels(); setChar(st.char); size(); addEventListener('resize', () => { size(); labels.forEach(l => { l.w = 0; }); });
+    $('view').addEventListener('webglcontextlost', () => flatOnly('webgl lost')); requestAnimationFrame(frame); $('go').disabled = false; $('go').textContent = '出發'; setTimeout(() => { grid(NAV.out); grid(NAV.in); }, 300);
+  } catch (e) { flatOnly(e); }
+}
+boot();

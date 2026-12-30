@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<title>3D 活動地圖</title>
+<meta name="claude:search" content="宜蘭縣科技競賽暨數位學習親子嘉年華的 3D 校園活動地圖。選一位吉祥物在校園裡走動，點建築物看活動與時間，進入德育樓 1F 看 24 個闖關攤位，也能搜尋攤位、找廁所、跟著路線走。畫面是綠色與橘色的卡通校園，另有平面地圖。3D campus event map, walkable virtual tour.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#a5d38a">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@500;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head><body class="intro">
+<canvas id="view" tabindex="0" aria-label="3D 校園。方向鍵走動，拖曳轉動視角"></canvas>
+<div id="labels"></div>
+<div id="wipe"></div>
+
+<header id="top">
+  <h1><small>116年</small>宜蘭縣科技競賽暨<br>數位學習親子嘉年華</h1>
+  <div id="days" role="group" aria-label="活動日期"><button id="d9">1/9<i>六</i></button><button id="d10">1/10<i>日</i></button></div>
+</header>
+
+<div id="trip" hidden><span id="tripText" aria-live="polite"></span><button id="tripStop">停止</button></div>
+<button id="enter" hidden></button>
+<div id="stick" aria-hidden="true"><b></b></div>
+
+<nav id="bar">
+  <button id="bFind"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>找攤位</button>
+  <button id="bMap"><svg viewBox="0 0 24 24"><path d="m3 6 6-2.5L15 6l6-2.5V18l-6 2.5L9 18l-6 2.5zM9 3.5V18M15 6v14.5"/></svg>平面圖</button>
+  <button id="bWc"><svg viewBox="0 0 24 24"><circle cx="7" cy="4.5" r="2"/><circle cx="17" cy="4.5" r="2"/><path d="M4.5 9h5v6H8.500v6h-3v-6h-1zM17 8.500l-3.500 7H16V21h2v-5.500h2.500z"/></svg>廁所</button>
+  <button id="bChar"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.500"/><path d="M4 21c.6-4.500 3.600-7 8-7s7.400 2.500 8 7"/></svg>換角色</button>
+</nav>
+
+<section id="panel" hidden aria-live="polite"><button id="close" aria-label="關閉">×</button><div id="body"></div></section>
+
+<section id="start">
+  <div><h2>選一位吉祥物，一起逛校園</h2>
+  <div id="pick" class="chars"></div>
+  <button id="go" class="main" disabled>地圖準備中…</button>
+  <button id="goFlat" class="plain">直接看平面地圖</button></div>
+</section>
+<noscript>這個地圖需要開啟 JavaScript。</noscript>
+<script src="lib/three.min.js"></script>
+<script src="data.js"></script>
+<script src="world.js"></script>
+<script src="app.js"></script>
+</body></html>
