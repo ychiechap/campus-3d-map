@@ -2,6 +2,11 @@
 const S = 0.43, OX = 690, OY = 330;
 const wx = x => (x - OX) * S, wz = y => (y - OY) * S;
 
+// GPS 校準：用 OpenStreetMap 上的自強館、科技大樓、敬業路等位置對準地圖，偏差約 5 公尺內。
+// 經緯度 (lat, lng) 對應地圖座標 (x, y)；a、b 為縮放與旋轉
+const GEO = { lat: 24.675, lng: 121.7588, x: 786.5, y: 276.1, a: 2.2577, b: -0.0124 };
+const geoToMap = (lat, lng) => { const e = (lng - GEO.lng) * 111320 * Math.cos(GEO.lat * Math.PI / 180), s = (GEO.lat - lat) * 110750; return [GEO.x + GEO.a * e - GEO.b * s, GEO.y + GEO.b * e + GEO.a * s]; };
+
 const EVENT = { name: '宜蘭縣科技競賽暨數位學習親子嘉年華', year: '116年', days: { 9: '1/9（六）', 10: '1/10（日）' }, iso: { 9: '2027-01-09', 10: '2027-01-10' } };
 
 // parts：以中心為原點的矩形 [x, y, 寬, 深]；door：門口；wc：廁所指示牌位置

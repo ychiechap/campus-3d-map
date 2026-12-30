@@ -25,3 +25,7 @@ python3 -m http.server 8000
 網址後面加上 `#booth-12`（攤位編號）或 `#deyu`（德育樓）等代號，按「出發」後就會顯示該處，可以做成 QR code。
 
 代號：`deyu` 德育樓、`xinqun` 新群育樓、`leyue` 樂閱館、`ziqiang` 自強館、`parking` 停車區、`gate` 學校大門、`entrance` 西側入口。
+
+## GPS 定位
+
+「我的位置」需要 https 網址與使用者授權。位置只在使用者的手機上計算，不會傳送或儲存。座標校準參考 © OpenStreetMap contributors。

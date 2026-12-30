@@ -18,12 +18,14 @@
 </header>
 
 <div id="trip" hidden><span id="tripText" aria-live="polite"></span><button id="tripStop">停止</button></div>
+<div id="note" role="status" hidden></div>
 <button id="enter" hidden></button>
 <div id="stick" aria-hidden="true"><b></b></div>
 
 <nav id="bar">
   <button id="bFind"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>找攤位</button>
   <button id="bMap"><svg viewBox="0 0 24 24"><path d="m3 6 6-2.5L15 6l6-2.5V18l-6 2.5L9 18l-6 2.5zM9 3.5V18M15 6v14.5"/></svg>平面圖</button>
+  <button id="bGps" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M12 2v3.500M12 18.500V22M2 12h3.500M18.500 12H22"/></svg>我的位置</button>
   <button id="bWc"><svg viewBox="0 0 24 24"><circle cx="7" cy="4.5" r="2"/><circle cx="17" cy="4.5" r="2"/><path d="M4.5 9h5v6H8.500v6h-3v-6h-1zM17 8.500l-3.500 7H16V21h2v-5.500h2.500z"/></svg>廁所</button>
   <button id="bChar"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.500"/><path d="M4 21c.6-4.500 3.600-7 8-7s7.400 2.500 8 7"/></svg>換角色</button>
 </nav>

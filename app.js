@@ -47,7 +47,7 @@ function findPath(mode, from, to) {
 const pathLen = (p, L) => { let d = 0, a = p; for (const b of L) d += Math.hypot(b[0] - a[0], b[1] - a[1]), a = b; return d; };
 
 // ---------- 3D ----------
-let R3 = null, cam, scenes = {}, me, blob, dots, ring, labels = [];
+let R3 = null, me2 = null, cam, scenes = {}, me, blob, dots, ring, labels = [];
 const pos = { x: 0, z: 0, face: Math.PI }, view = { yaw: 0, pitch: .42, dist: 27, drag: 0 }, keys = {}, joy = { x: 0, y: 0 };
 const where = { out: null };
 function portraits() {
@@ -66,6 +66,7 @@ function initMarks() {
   const g = new THREE.CircleGeometry(.42, 16); g.rotateX(-Math.PI / 2);
   dots = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: '#1f6fd0' }), 400); dots.count = 0; dots.frustumCulled = false;
   const t = new THREE.TorusGeometry(1.1, .16, 8, 36); t.rotateX(Math.PI / 2); ring = new THREE.Mesh(t, new THREE.MeshBasicMaterial({ color: '#1f6fd0' })); ring.visible = false;
+  me2 = new THREE.Group(); { const a = new THREE.CircleGeometry(1, 48), c = new THREE.RingGeometry(.95, 1.25, 40); a.rotateX(-Math.PI / 2); c.rotateX(-Math.PI / 2); me2.add(new THREE.Mesh(a, new THREE.MeshBasicMaterial({ color: '#1f6fd0', transparent: true, opacity: .16, depthWrite: false })), new THREE.Mesh(c, new THREE.MeshBasicMaterial({ color: '#1f6fd0' }))); me2.visible = false; }
   const b = new THREE.CircleGeometry(.75, 24); b.rotateX(-Math.PI / 2); blob = new THREE.Mesh(b, new THREE.MeshBasicMaterial({ color: '#17301c', transparent: true, opacity: .28, depthWrite: false }));
 }
 function drawDots() {
@@ -75,7 +76,7 @@ function drawDots() {
   dots.count = n; dots.instanceMatrix.needsUpdate = true; ring.visible = true; ring.position.set(a[0], .3, a[1]);
 }
 function setMode(m, x, z, yaw = 0) {
-  st.mode = m; const s = scenes[m]; if (s) { s.add(me.g, blob, dots, ring); R3.shadowMap.needsUpdate = true; }
+  st.mode = m; const s = scenes[m]; if (s) { s.add(me.g, blob, dots, ring); if (m === 'out') s.add(me2); R3.shadowMap.needsUpdate = true; }
   pos.x = x; pos.z = z; view.yaw = yaw; pos.face = yaw + Math.PI; view.dist = m === 'in' ? 18 : 27; view.pitch = m === 'in' ? .62 : .42; view.turn = null; view.jump = true; stop(true); $('enter').hidden = true;
 }
 const wipe = () => { const w = $('wipe'); w.classList.remove('go'); void w.offsetWidth; w.classList.add('go'); };
@@ -135,15 +136,18 @@ function frame(now) {
   if (il > .12) { if (st.walk) { st.walk = false; if (!st.dest) stop(true); } const m = Math.min(1, il) / il * top, c = Math.cos(view.yaw), s = Math.sin(view.yaw); vx = (ix * c + iy * s) * m; vz = (-ix * s + iy * c) * m; if (st.mode === 'out' && now - view.drag > 1400 && iy < .5) view.yaw -= ix / il * dt * .55; }
   else if (st.walk && st.path) { const p = st.path[0], d = Math.hypot(p[0] - pos.x, p[1] - pos.z); if (d < .25) st.path.shift(); else { const m = Math.min(top * 1.1, d / dt); vx = (p[0] - pos.x) / d * m; vz = (p[1] - pos.z) / d * m; } if (st.path && !st.path.length) arrive();
     if (st.path && st.mode === 'out' && now - view.drag > 1400 && (vx || vz)) { let q = Math.atan2(-vx, -vz) - view.yaw; q = Math.atan2(Math.sin(q), Math.cos(q)); view.yaw += q * dt * (calm ? .3 : .9); } }
+  if (gps.follow && (il > .12 || st.walk || st.mode === 'in')) { gps.follow = false; gpsBtn(); }
+  const ghost = gps.follow && gps.at; if (ghost) { const dx = gps.at[0] - pos.x, dz = gps.at[1] - pos.z, d = Math.hypot(dx, dz); if (d > 45) gpsSnap(true); else if (d > .3) { const m = Math.min(9, Math.max(1.2, d * 1.2), d / dt); vx = dx / d * m; vz = dz / d * m; } }
+  if (gps.at && st.mode === 'out') { me2.visible = true; me2.position.set(gps.at[0], .27, gps.at[1]); me2.children[0].scale.setScalar(Math.min(40, Math.max(3, gps.acc))); } else me2.visible = false;
   let sp = Math.hypot(vx, vz);
   if (sp > .01) {
-    const free = st.walk || !n.free(pos.x, pos.z); let ok = false;
+    const free = st.walk || ghost || !n.free(pos.x, pos.z); let ok = false;
     for (const a of [0, .26, -.26, .55, -.55, .9, -.9, 1.25, -1.25]) { const c = Math.cos(a), s = Math.sin(a), x = pos.x + (vx * c - vz * s) * dt * c, z = pos.z + (vx * s + vz * c) * dt * c; if (free ? a === 0 : n.free(x, z)) { pos.x = x; pos.z = z; ok = true; break; } } if (!ok) sp = 0;
     let q = Math.atan2(vx, vz) - pos.face; q = Math.atan2(Math.sin(q), Math.cos(q)); pos.face += q * Math.min(1, dt * 12);
   }
-  if ((vx || vz) && st.started) walkThrough(vx, vz);
+  if ((vx || vz) && st.started && !ghost) walkThrough(vx, vz);
   // 偏離路線時從現在位置重新規劃
-  if (st.dest && st.path && !st.walk && sp && ++tick % 25 === 0) { const L = findPath(st.mode, [pos.x, pos.z], st.goal); if (L) st.path = L.slice(1); if (st.path.length && pathLen([pos.x, pos.z], st.path) < 2.5) arrive(); }
+  if (st.dest && st.path && !st.walk && sp && ++tick % 25 === 0) replan();
   me.g.position.set(pos.x, st.mode === 'in' ? .02 : .12, pos.z); me.g.rotation.y = pos.face; me.g.scale.setScalar(st.mode === 'in' ? .72 : 1); blob.position.set(pos.x, st.mode === 'in' ? .06 : .24, pos.z); animate(me, calm && !sp ? 0 : t, sp);
   if (ring.visible) ring.scale.setScalar(1 + Math.sin(t * 4) * .1);
   // 進出口
@@ -161,8 +165,8 @@ function size() { R3.setSize(innerWidth, innerHeight, false); cam.aspect = inner
 
 // ---------- 帶路 ----------
 function stop(quiet) { st.path = null; st.walk = false; st.dest = st.goal = null; st.chain = null; $('trip').hidden = true; drawDots(); }
-function tripText() { if (!st.dest || !st.path) return; const d = pathLen([pos.x, pos.z], st.path); $('tripText').textContent = `前往 ${st.dest}${st.mode === 'out' ? `　約 ${Math.max(5, Math.round(d / 5) * 5)} 公尺` : ''}`; $('tripStop').textContent = st.walk ? '停止' : '繼續走'; }
-function route(name, goal) { const L = findPath(st.mode, [pos.x, pos.z], goal); if (!L) return false; st.path = L.slice(1); if (!st.path.length) st.path = [goal]; st.goal = L[L.length - 1]; st.dest = name; st.walk = true; $('trip').hidden = !name; tripText(); drawDots(); return true; }
+function tripText() { if (!st.dest || !st.path) return; const d = pathLen([pos.x, pos.z], st.path); $('tripText').textContent = `前往 ${st.dest}${st.mode === 'out' ? `　約 ${Math.max(5, Math.round(d / 5) * 5)} 公尺` : ''}`; $('tripStop').textContent = st.walk || gps.follow ? '停止' : '繼續走'; }
+function route(name, goal) { const L = findPath(st.mode, [pos.x, pos.z], goal); if (!L) return false; st.path = L.slice(1); if (!st.path.length) st.path = [goal]; st.goal = L[L.length - 1]; st.dest = name; st.walk = !(gps.follow && name && st.mode === 'out'); $('trip').hidden = !name; tripText(); drawDots(); return true; }
 const boothYaw = b => ({ s: 0, n: Math.PI, w: -Math.PI / 2 })[b.f];
 function arrive() { const c = st.chain; const id = st.arriveId; stop(); st.arriveId = null; if (id && id.startsWith('booth-')) { view.turn = boothYaw(BOOTHS[id.slice(6) - 1]); pos.face = view.turn + Math.PI; } if (c) return c(); if (id && $('panel').hidden) select(id, true); }
 // 目標：建築、地點或攤位；jump 為 true 時直接到達
@@ -175,13 +179,46 @@ function guide(id, jump) {
     const p = doorOf(byId('deyu')); route(nm, [wx(p[0]), wz(p[1])]); st.chain = inside; return;
   }
   const w = id.startsWith('wc-') && toilets()[id.slice(3)], o = w ? null : byId(id), p = w ? w.p : doorOf(o), name = w ? `${w.b.name}廁所` : o.name; if (st.mode === 'in') goOut();
-  st.sel = w ? null : id; if (jump) { const n = NAV.out, i = snap(n, wx(p[0]), wz(p[1])); setMode('out', n.x0 + (i % n.nx) * n.q, n.z0 + (i / n.nx | 0) * n.q); select(id, true); } else { st.arriveId = w ? null : id; route(name, [wx(p[0]), wz(p[1])]); }
+  st.sel = w ? null : id; if (jump) { gps.follow = false; gpsBtn(); const n = NAV.out, i = snap(n, wx(p[0]), wz(p[1])); setMode('out', n.x0 + (i % n.nx) * n.q, n.z0 + (i / n.nx | 0) * n.q); select(id, true); } else { st.arriveId = w ? null : id; route(name, [wx(p[0]), wz(p[1])]); }
 }
+
+// ---------- GPS 定位（位置只在使用者手機上計算，不會傳出去） ----------
+const gps = { id: null, follow: false, at: null, raw: null, acc: 0 };
+let noteT = 0;
+function note(html, ms = 7000) { const n = $('note'); n.innerHTML = html; n.hidden = false; clearTimeout(noteT); noteT = setTimeout(() => { n.hidden = true; }, ms); }
+const gpsBtn = () => $('bGps').setAttribute('aria-pressed', gps.follow);
+function gpsOff() { if (gps.id != null) navigator.geolocation.clearWatch(gps.id); gps.id = null; gps.follow = false; gps.at = gps.raw = null; gpsBtn(); if (me2) me2.visible = false; }
+function gpsStart() {
+  if (!navigator.geolocation || !isSecureContext) return note('這個瀏覽器不支援定位，請改用 Safari 或 Chrome 開啟。');
+  if (gps.follow) { gpsOff(); return note('已關閉定位', 2500); }
+  if (st.mode === 'in' && R3) goOut();
+  stop(); gps.follow = true; gpsBtn(); note('正在定位…', 20000); if (gps.at) { gpsSnap(true); return note('已回到您的位置', 2500); }
+  if (gps.id == null) gps.id = navigator.geolocation.watchPosition(gpsGot, gpsErr, { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 });
+}
+function gpsErr(e) {
+  if (e.code !== 1 && gps.at) return; // 訊號短暫中斷，等下一次更新
+  const framed = self !== top; gpsOff();
+  note(e.code === 1 ? (framed ? '預覽畫面不能使用定位，請用公開網址開啟。' : '沒有定位權限。請在瀏覽器的網站設定允許「位置」，再按一次。<br>若是從 LINE 開啟，請改用 Safari 或 Chrome。') : '目前收不到定位訊號，請到戶外空曠處再試一次。', 10000);
+}
+function gpsGot(p) {
+  const { latitude: la, longitude: lo, accuracy: ac } = p.coords, q = geoToMap(la, lo), near = inPoly(...q, FENCE) || inPoly(...q, LOT) || Math.min(lineD(...q, FENCE), lineD(...q, WALK), lineD(...q, LOT)) * S < 45, first = !gps.raw;
+  gps.acc = ac; gps.raw = q;
+  if (!near) { const km = Math.hypot(q[0] - 700, q[1] - 330) * S / 1000; gpsOff(); return note(`您目前不在會場附近，距離約 ${km < 1 ? Math.round(km * 100) * 10 + ' 公尺' : km.toFixed(1) + ' 公里'}。<br><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=24.675006,121.7590891">用 Google 地圖導航到會場</a>`, 15000); }
+  if (first || !gps.at || Math.hypot(wx(q[0]) - gps.src[0], wz(q[1]) - gps.src[1]) > 2) { gps.src = [wx(q[0]), wz(q[1])]; const n = NAV.out, i = snap(n, ...gps.src); if (i >= 0) gps.at = [n.x0 + (i % n.nx) * n.q, n.z0 + (i / n.nx | 0) * n.q]; }
+  if (first) { gpsSnap(true); note(`已定位，誤差約 ${Math.max(3, Math.round(ac))} 公尺。${ac > 40 ? '訊號較弱，' : ''}在室內時位置會不準。`); }
+  if ($('panel').className === 'map' && !$('panel').hidden) mapDot();
+}
+function gpsSnap(jump) { if (!gps.at || !R3) return; if (jump && st.mode === 'out') { pos.x = gps.at[0]; pos.z = gps.at[1]; view.jump = true; if (st.dest) replan(); } }
+function replan() { const L = findPath(st.mode, [pos.x, pos.z], st.goal); if (L) { st.path = L.slice(1); if (!st.path.length || pathLen([pos.x, pos.z], st.path) < (gps.follow ? 8 : 2.5)) arrive(); } }
+// 平面圖上的定位點：r 為誤差範圍
+const gpsMark = () => gps.raw ? `<circle cx="${gps.raw[0]}" cy="${gps.raw[1]}" r="${Math.min(120, gps.acc / S)}" fill="#1f6fd0" opacity=".16"/><circle cx="${gps.raw[0]}" cy="${gps.raw[1]}" r="8" fill="#1f6fd0" stroke="#fff" stroke-width="3"/><text x="${gps.raw[0]}" y="${gps.raw[1] - 17}" font-size="14" fill="#1f6fd0" stroke="#fff" stroke-width="4" paint-order="stroke">我的位置</text>` : '';
+const mapDot = () => { const g = $('gpsG'); if (g) g.innerHTML = gpsMark(); };
+$('bGps').onclick = gpsStart;
 
 // ---------- 面板 ----------
 function panel(html, cls = '') { const p = $('panel'); p.className = cls; $('body').innerHTML = html; p.hidden = false; $('body').scrollTop = 0; p.scrollTop = 0; }
 function closePanel() { $('panel').hidden = true; $('panel').className = ''; st.sel = null; if (!R3) openMap(st.flat); }
-const acts = (id, extra = '') => `<div class="acts">${R3 ? `<button class="main" data-go="${id}">帶我走過去</button><button class="alt" data-jump="${id}">直接到這裡</button>` : `<button class="alt" data-map="${id.startsWith('booth') ? 'in' : 'out'}">回平面地圖</button>`}${extra}</div>`;
+const acts = (id, extra = '') => `<div class="acts">${R3 ? `<button class="main" data-go="${id}">${gps.follow && !id.startsWith('booth') ? '帶路' : '帶我走過去'}</button><button class="alt" data-jump="${id}">直接到這裡</button>` : `<button class="alt" data-map="${id.startsWith('booth') ? 'in' : 'out'}">回平面地圖</button>`}${extra}</div>`;
 const nowTag = (day, a, b) => { const n = tw(); return n.d !== EVENT.iso[day] ? '' : n.t >= a && n.t < b ? '<span class="now">進行中</span>' : ''; };
 const boothRow = b => `<li><button data-sel="booth-${b.n}"><i>${b.n}</i><span>${esc(b.name)}</span></button></li>`;
 function dayHTML(b, d) {
@@ -236,7 +273,8 @@ function openMap(k = st.mode) {
     <rect x="340" y="952" width="268" height="72" rx="36" fill="#a5d38a"/><text x="474" y="978" font-size="32" fill="#1b5e35">服務台</text><text x="474" y="1007" font-size="20" fill="#24352a">闖關卡／兌獎</text><path d="M254 1050l17 26h-9v20h-16v-20h-9z" fill="#ec6a18"/><text x="254" y="1112" font-size="26" fill="#b84a08">攤位闖關活動入口</text>
     ${BOOTHS.map(b => `<g ${act('booth-' + b.n)} aria-label="${b.n} ${esc(b.name)}"><rect x="${b.x - 33}" y="${b.y - 38}" width="66" height="76" rx="19" fill="${st.sel === 'booth-' + b.n ? '#1b5e35' : '#ec6a18'}"/><text x="${b.x}" y="${b.y}" font-size="38" fill="#fff">${b.n}</text></g>`).join('')}`;
   }
-  if (R3 && st.started && st.mode === k) { const p = k === 'out' ? [pos.x / S + OX, pos.z / S + OY] : [pos.x / HS + HX, pos.z / HS + HY], r = k === 'out' ? 8 : 15; if (st.path) svg += `<polyline points="${P2([p, ...st.path.map(q => k === 'out' ? [q[0] / S + OX, q[1] / S + OY] : [q[0] / HS + HX, q[1] / HS + HY])])}" fill="none" stroke="#1f6fd0" stroke-width="${r / 2}" stroke-dasharray="${r} ${r * .7}"/>`; svg += `<circle id="you" cx="${p[0]}" cy="${p[1]}" r="${r}" fill="#1f6fd0" stroke="#fff" stroke-width="${r / 3}"/><text x="${p[0]}" y="${p[1] - r * 2}" font-size="${r * 1.7}" fill="#1f6fd0" stroke="#fff" stroke-width="4" paint-order="stroke">你在這裡</text>`; }
+  if (k === 'out') svg += `<g id="gpsG">${gpsMark()}</g>`;
+  if (R3 && st.started && st.mode === k && !(gps.follow && gps.raw)) { const p = k === 'out' ? [pos.x / S + OX, pos.z / S + OY] : [pos.x / HS + HX, pos.z / HS + HY], r = k === 'out' ? 8 : 15; if (st.path) svg += `<polyline points="${P2([p, ...st.path.map(q => k === 'out' ? [q[0] / S + OX, q[1] / S + OY] : [q[0] / HS + HX, q[1] / HS + HY])])}" fill="none" stroke="#1f6fd0" stroke-width="${r / 2}" stroke-dasharray="${r} ${r * .7}"/>`; svg += `<circle id="you" cx="${p[0]}" cy="${p[1]}" r="${r}" fill="#1f6fd0" stroke="#fff" stroke-width="${r / 3}"/><text x="${p[0]}" y="${p[1] - r * 2}" font-size="${r * 1.7}" fill="#1f6fd0" stroke="#fff" stroke-width="4" paint-order="stroke">你在這裡</text>`; }
   const w = Math.max(W, innerWidth > 900 ? Math.min(innerWidth, k === 'in' ? 1300 : 900) : W);
   panel(`<div class="head"><h2>平面地圖</h2><div class="seg"><button data-map="out" aria-pressed="${k === 'out'}">全區</button><button data-map="in" aria-pressed="${k === 'in'}">德育樓 1F</button></div></div><div class="sheet"><svg viewBox="${v}" width="${w}" height="${w * v[3] / v[2]}">${svg}</svg>${k === 'in' ? `<ul class="list" style="padding:12px 16px;position:sticky;left:0;width:min(100%,640px)">${BOOTHS.map(boothRow).join('')}</ul>` : ''}</div>`, 'map');
   $('close').hidden = !R3; const sh = document.querySelector('.sheet'), y = $('you'); const f = k === 'out' ? (y ? [+y.getAttribute('cx'), +y.getAttribute('cy')] : [700, 260]) : [y ? +y.getAttribute('cx') : 500, 540]; sh.scrollLeft = (f[0] - v[0]) / v[2] * w - innerWidth / 2; sh.scrollTop = k === 'in' ? 0 : (f[1] - v[1]) / v[2] * w - sh.clientHeight / 2;
@@ -248,7 +286,7 @@ $('d9').onclick = () => { setDay(9); refresh(); }; $('d10').onclick = () => { se
 function refresh() { if ($('panel').hidden) return; if ($('panel').className === 'map') openMap(st.flat); else if (st.sel) select(st.sel); }
 $('bFind').onclick = openFind; $('bMap').onclick = () => openMap(); $('bWc').onclick = openWc; $('bChar').onclick = openChar;
 $('close').onclick = closePanel; $('enter').onclick = () => { closePanel(); st.mode === 'out' ? goIn() : goOut(); };
-$('tripStop').onclick = () => { if (st.walk) stop(); else { const g = st.goal, d = st.dest, c = st.chain; route(d, g); st.chain = c; } };
+$('tripStop').onclick = () => { if (st.walk || gps.follow) stop(); else { const g = st.goal, d = st.dest, c = st.chain; route(d, g); st.chain = c; } };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-go],[data-jump],[data-sel],[data-map],[data-c]'); if (!b) return; const d = b.dataset;
   if (d.go) guide(d.go); else if (d.jump) guide(d.jump, true); else if (d.sel) select(d.sel); else if (d.map) openMap(d.map); else if (d.c) setChar(d.c);
