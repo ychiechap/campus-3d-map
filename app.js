@@ -251,7 +251,8 @@ const boothRow = b => `<li><button data-sel="booth-${b.n}"><i>${b.n}</i><span>${
 const slotNow = () => { const n = tw(); if (n.d !== EVENT.iso[10]) return 0; const i = SLOTS.findIndex(s => n.t < s.t[1]); return i < 0 ? 2 : i; };
 st.slot = slotNow();
 const slotSeg = () => `<div class="seg slots">${SLOTS.map((s, i) => `<button data-slot="${i}" aria-pressed="${i === st.slot}">${s.name}<small>${s.t.join('~')}</small></button>`).join('')}</div>`;
-const roomRow = (r, i) => `<li><button data-sel="room-${r}"><i class="p">${r.toUpperCase()}</i><span>${esc(SLOTS[st.slot].c[i][1])}<small>${esc(SLOTS[st.slot].c[i][0])}</small></span></button></li>`;
+const faces = (n, i) => `<span class="faces">${photosOf(n, i).map((p, j) => `<img src="${p}" width="76" height="76" loading="lazy" alt="${esc(SLOTS[n].c[i][0].split('、')[j])}">`).join('')}</span>`;
+const roomRow = (r, i) => `<li><button data-sel="room-${r}"><i class="p">${r.toUpperCase()}</i><span>${esc(SLOTS[st.slot].c[i][1])}<small>${esc(SLOTS[st.slot].c[i][0])}</small></span>${faces(st.slot, i)}</button></li>`;
 function dayHTML(b, d) {
   const E = b.ev[d]; if (!E) return `<section class="day off"><h3>${EVENT.days[d]}</h3><div class="ev">這天沒有安排活動</div></section>`;
   return `<section class="day"><h3>${EVENT.days[d]}</h3>${E.map(e => `<div class="ev">${e.where ? `<em>${e.where}</em>` : ''}<b>${esc(e.title)}</b>${e.items ? `<ul>${e.items.map(i => `<li><time>${i[0]}~${i[1]}</time><span>${esc(i[2])}${nowTag(d, i[0], i[1])}</span></li>`).join('')}</ul>` : ''}</div>${e.rooms ? `<div class="acts"><button class="alt" data-sel="f3">看三個時段、15 堂課程</button></div>` : ''}${e.talk && d === st.day && R3 ? `<div class="acts"><button class="alt" data-sel="talk">看專題演講</button></div>` : ''}${e.booths && d === st.day ? `<ul class="list">${BOOTHS.map(boothRow).join('')}</ul>` : ''}`).join('')}</section>`;
@@ -263,7 +264,7 @@ function select(id, keep) {
   if (id === 'hall') id = 'deyu'; if (id === 'up') { closePanel(); return enter('f3'); } if (id === 'down') { closePanel(); return downstairs(); }
   if (id === 'talk') return panel(`<h2>專題演講</h2><p class="sub">1/10（日）${TALK.t.join('~')}，樂閱館${nowTag(10, ...TALK.t)}</p><div class="ev"><b>${esc(TALK.title)}</b><br>${esc(TALK.who)}</div><p class="sub">08:30~09:00 報到與入場。對象為中小學教師。</p>${keep ? '' : acts('talk')}`);
   const rm = /^room-([a-e])$/.exec(id), I = rm && ROOMS.indexOf(rm[1]);
-  if (rm) return panel(`<h2><span class="num">${rm[1].toUpperCase()}</span>教室 ${rm[1].toUpperCase()}</h2><p class="sub">1/10（日）德育樓 3F，每個時段一堂課</p>${keep ? '' : acts(id)}${SLOTS.map(s => `<div class="ev"><em>${s.t.join('~')}</em>${s.name}${nowTag(10, ...s.t)}<br><b>${esc(s.c[I][1])}</b><br><span class="sub">講師：${esc(s.c[I][0])}</span></div>`).join('')}`);
+  if (rm) return panel(`<h2><span class="num">${rm[1].toUpperCase()}</span>教室 ${rm[1].toUpperCase()}</h2><p class="sub">1/10（日）德育樓 3F，每個時段一堂課</p>${keep ? '' : acts(id)}${SLOTS.map((s, n) => `<div class="ev who">${faces(n, I)}<span><em>${s.t.join('~')}</em>${s.name}${nowTag(10, ...s.t)}<br><b>${esc(s.c[I][1])}</b><br><span class="sub">講師：${esc(s.c[I][0])}</span></span></div>`).join('')}`);
   if (id === 'f3') return panel(`<h2>德育樓 3F 智慧教室課程</h2><p class="sub">1/10（日）中小學教師場次，五間教室同時上課，每個時段選一場</p>${slotSeg()}<ul class="list">${ROOMS.map(roomRow).join('')}</ul><p class="sub">12:00~13:00 午餐與交流，13:50~14:00 抽獎</p>${keep ? '' : acts('f3')}`);
   const o = byId(id); if (!o) return;
   const nav = q => `<a class="alt" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q)}">用 Google 地圖導航</a>`;

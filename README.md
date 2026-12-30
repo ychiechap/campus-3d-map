@@ -18,6 +18,7 @@ python3 -m http.server 8000
 | `world.js` | 3D 建築、吉祥物、校園與德育樓 1F |
 | `app.js` | 走動、帶路、面板、平面地圖 |
 | `index.html`、`style.css` | 頁面與樣式 |
+| `photos/` | 3F 課程講師照片。用同檔名的正方形圖取代即可換成高畫質版（`a1` 是教室 A 第一時段） |
 | `lib/three.min.js` | three.js r160（MIT 授權） |
 
 ## 直接開到某個攤位或建築

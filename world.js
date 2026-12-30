@@ -377,6 +377,17 @@ function shell(I, floor, doorAtSouth) { // 地板與外牆
   if (doorAtSouth) for (const s of [-1, 1]) wall(s * (I.x + I.door) / 2, I.z1, I.x - I.door, .5); else wall(0, I.z1, I.x * 2, .5);
   return { sc, k, wall };
 }
+// 教室螢幕：三個時段的時間、講師與照片
+function roomScreen(r, i) {
+  const c = document.createElement('canvas'); c.width = 896; c.height = 448; const g = c.getContext('2d'), F = '"Chiron GoRound TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 896, 448); g.fillStyle = '#1b5e35'; g.fillRect(0, 0, 896, 76); g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.font = `800 48px ${F}`; g.fillText(`教室 ${r.toUpperCase()}`, 448, 41);
+  SLOTS.forEach((s, n) => {
+    const x = 150 + n * 298, P = photosOf(n, i), R = P.length > 1 ? 62 : 84; g.fillStyle = '#b84a08'; g.font = `800 40px ${F}`; g.fillText(s.t[0], x, 116); g.fillStyle = '#1b5e35'; const w = s.c[i][0]; g.font = `800 ${w.length > 4 ? 34 : 46}px ${F}`; g.fillText(w, x, 402, 280);
+    P.forEach((src, j) => { const im = new Image(), cx = x + (P.length > 1 ? (j ? 66 : -66) : 0); im.onload = () => { g.save(); g.beginPath(); g.arc(cx, 254, R, 0, 7); g.clip(); g.drawImage(im, cx - R, 254 - R, R * 2, R * 2); g.restore(); t.needsUpdate = true; }; im.src = src; });
+  });
+  return new THREE.Mesh(new THREE.PlaneGeometry(7, 3.5), new THREE.MeshBasicMaterial({ map: t }));
+}
 function buildF3() {
   const I = INDOOR.f3, { sc, k } = shell(I, '#fbe3d3'), tint = ['#dff0fa', '#fdf0cf', '#eaf4cf', '#fbdcd8', '#e6e2f5'], S1 = I.solid;
   k.box(0, .01, 4, I.x * 2 - .5, .03, .12, '#f3cdb6');
@@ -388,7 +399,7 @@ function buildF3() {
     q.box(x, .9, -8.05, 7.4, 3.9, .2, '#5b5f63').box(x - 3.6, 0, -7.1, 1.7, 1, .8, '#c98f56').box(x - 3.6, 1, -7.1, .7, .45, .06, '#4b5b66'); S1.push([x, -8, 8, .6], [x - 3.6, -7.1, 1.7, .8]);
     for (const dx of [-3.3, -.4, 2.5]) for (const dz of [-4.6, -2.8, -1]) { q.box(x + dx, .72, dz, 1.6, .08, .62, '#e0b98a').box(x + dx - .7, 0, dz, .07, .72, .5, '#9aa3a8').box(x + dx + .7, 0, dz, .07, .72, .5, '#9aa3a8').box(x + dx, .8, dz, .5, .03, .34, '#4b5b66'); for (const s of [-.4, .4]) q.cyl(x + dx + s, 0, dz + .55, .2, .2, .45, '#ec6a18', 10); S1.push([x + dx, dz, 1.6, .62]); }
     const m = q.mesh(); m.userData.sel = 'room-' + r; sc.add(m); picks.f3.push(m);
-    const t = sign([`教室 ${r.toUpperCase()}`, ...SLOTS.map(s => `${s.t[0]}　${s.c[i][0]}`)], 7, 3.5, { fg: '#1b5e35', max: 46 }); t.position.set(x, 2.85, -7.92); sc.add(t);
+    const t = roomScreen(r, i); t.position.set(x, 2.85, -7.92); sc.add(t);
     const d = sign(`教室 ${r.toUpperCase()}`, 2.6, .8, { bg: '#1b5e35', fg: '#fff', two: 1 }); d.position.set(x - 1.4, 2.3, z); sc.add(d); const dp = new Kit().box(x - 2.5, 1.5, z, .08, 1.1, .08, '#ffffff').box(x - .3, 1.5, z, .08, 1.1, .08, '#ffffff'); sc.add(dp.mesh());
   });
   sc.add(k.mesh()); stairs(sc, PAD.f3, '往 1F 攤位'); return sc;
