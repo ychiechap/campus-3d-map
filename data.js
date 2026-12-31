@@ -125,6 +125,7 @@ const BALLOON = [598, 450], GATEBOARD = [835, 227]; // 熱氣球在操場上空�
 const POSTERS = {
   '國中人工智慧機電與控制組': 'posters/ai-mechatronics.jpg',
   '國中機構與結構組': 'posters/mechanism.jpg',
+  '國中能源與動力組': 'posters/energy-power.jpg',
   '創意實作競賽科技任務組': 'posters/tech-task.jpg',
   '全國科技教育創意實作競賽生活科技組': 'posters/life-tech.jpg'
 };
