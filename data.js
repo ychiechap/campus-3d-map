@@ -123,7 +123,9 @@ const BALLOON = [598, 450], GATEBOARD = [835, 227]; // 熱氣球在操場上空�
 
 // 各組海報：左邊是競賽名稱（要和 BUILDINGS 的 items 一字不差），右邊是圖檔。加一行就會出現「海報」按鈕
 const POSTERS = {
-  '國中人工智慧機電與控制組': 'posters/ai-mechatronics.jpg'
+  '國中人工智慧機電與控制組': 'posters/ai-mechatronics.jpg',
+  '國中機構與結構組': 'posters/mechanism.jpg',
+  '創意實作競賽科技任務組': 'posters/tech-task.jpg'
 };
 
 // 室內場景的範圍（公尺）與門口、樓梯位置。solid 由 world.js 建場景時填入
